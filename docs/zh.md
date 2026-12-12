@@ -15,6 +15,16 @@ python -m unittest discover -s tests
 
 第一条生成一局八人对战，第二条逐步检查回放。第三条让 0 号位使用基线策略，对阵七个随机策略。平均名次和前四率只统计 0 号位。所有人的平均名次恒为 4.5。
 
+## 可视化复盘
+
+```sh
+python -m s19sim view match.jsonl --out replay.html
+```
+
+用浏览器打开生成的 HTML 即可查看八名玩家的血量变化、每步操作前的状态、合星记录和回合结果。点击玩家可切换视角，点击回合曲线可跳转。高亮格是本步操作对象。上场阵容按列表显示。
+
+默认用编号标识棋子和羁绊。若要显示云顶之弈（TFT）的中文或英文名称，在上面的命令后加 `--data local/ddragon`。把 [16.24.1 版数据](fidelity.md#check-local-metadata)中同一语言的 `tft-champion.json`、`tft-stage-round-data.json`、`tft-trait.json` 放在该目录下的 `zh_CN` 或 `en_US` 文件夹。两种语言都提供时可随时切换。名称仅用于本地显示，训练编号不变。
+
 ## 训练前须知
 
 - 从 2-1 开始，包含买卖、刷新、锁店、升级、合星、上场、下场和替换。固定动作空间有 137 个编号。每步只向模型提供自己的 `observation`，用其中的 `legal` 过滤动作。

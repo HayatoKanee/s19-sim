@@ -2,7 +2,7 @@
 
 An offline, eight-seat market simulator for Set 19 economy research. Test a policy against seven opponents, inspect its legal choices, and reproduce a surprising result one decision at a time. Python 3.11+ with no runtime dependencies.
 
-**Scope of v0.1** · The model starts at 2-1. It tracks a finite shared market, per-seat unlocks, gold, XP, shop locks, merges, lineups, HP and placement. Combat uses a replaceable **synthetic** score. Placements measure performance inside this model only. Read the [fidelity notes](docs/fidelity.md) before training.
+**Scope of v0.2** · The model starts at 2-1. It tracks a finite shared market, per-seat unlocks, gold, XP, shop locks, merges, lineups, HP and placement. Combat uses a replaceable **synthetic** score. Placements measure performance inside this model only. Read the [fidelity notes](docs/fidelity.md) before training.
 
 [中文说明](docs/zh.md) · [Rules and sources](docs/fidelity.md) · [Contributing](CONTRIBUTING.md)
 
@@ -18,6 +18,16 @@ python -m unittest discover -s tests
 ```
 
 For a console command, install with `python -m pip install .` and use `s19sim run`. The CLI reports seat 0 separately. Averaging placement across every seat always gives 4.5. The included `baseline`, `random` and `hold` policies are sanity checks. In particular, random actions often dismantle a useful lineup.
+
+## Inspect a replay
+
+```sh
+python -m s19sim view match.jsonl --out replay.html
+```
+
+Open the exported file directly in a browser. Select a seat, jump to a round, then use the left and right arrow keys to move between that player's decisions. The highlighted slot is the target of the selected action. Each step shows the state **before** the decision. The round outcome and final placement are post-match information. Board order does not represent position.
+
+The simulator studies economic decisions in Teamfight Tactics (TFT) Set 19. For readable unit and group names, optionally pass `--data local/ddragon`. In that folder, create `zh_CN` and/or `en_US` subfolders with the matching [16.24.1 metadata](docs/fidelity.md#check-local-metadata). Each locale needs `tft-champion.json`, `tft-stage-round-data.json` and `tft-trait.json`. With both languages present the viewer offers a language switch. Without a catalog it uses numeric keys. Only the local HTML contains imported names. Keep generated reports private if the input trace or metadata cannot be shared.
 
 ## Plug in a policy
 

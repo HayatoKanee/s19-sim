@@ -8,6 +8,7 @@ from pathlib import Path
 from .catalog import audit
 from .episodes import play, replay
 from .policies import make_policy
+from .report import export_view
 from .rules import GATED, PROFILE, SEATS
 
 
@@ -26,9 +27,17 @@ def main() -> None:
     commands.add_parser("audit", help="check a local static metadata folder").add_argument(
         "path", type=Path
     )
+    view = commands.add_parser("view", help="verify and export an interactive offline replay")
+    view.add_argument("path", type=Path, help="one complete JSONL episode")
+    view.add_argument("--out", type=Path, required=True, help="new HTML file")
+    view.add_argument("--data", type=Path, help="local metadata folder with en_US and/or zh_CN")
+    view.add_argument("--round", dest="start", help="open on a specific round, e.g. 4-2")
     args = cli.parse_args()
     try:
-        if args.command == "audit":
+        if args.command == "view":
+            export_view(args.path, args.out, args.data, args.start)
+            print(args.out.resolve())
+        elif args.command == "audit":
             ids = audit(args.path)
             print(json.dumps({"profile": PROFILE, "units": len(ids), "gated": len(GATED)}))
         elif args.command == "replay":

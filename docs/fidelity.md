@@ -36,4 +36,6 @@ Use the English [unit metadata](https://ddragon.leagueoflegends.com/cdn/16.24.1/
 python -m s19sim audit local/
 ```
 
+For the replay viewer, also include [trait metadata](https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/tft-trait.json). To enable Chinese names, repeat the three downloads using `zh_CN` in place of `en_US` and keep language folders separate. The viewer validates the sorted trait ID list before binding the 27 numeric groups. Only names are imported for display.
+
 The auditor checks version, type, SHA-256 of normalized unit tuples, the Standard19 stage digest, costs, tiers and round classifications. It does not validate abilities, group membership, balance changes or fight outcomes. `s19sim.catalog.audit(pathlib.Path(folder))` returns the external ID for each index. Simulations need neither the files nor a network connection.

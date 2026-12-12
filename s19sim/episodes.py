@@ -1,7 +1,7 @@
 """Record per-seat pre-action samples and verify them by deterministic replay."""
 
 import json
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import NamedTuple, TextIO
 
 from .game import Game
@@ -69,7 +69,7 @@ def play(
     return result
 
 
-def replay(trace: TextIO) -> Result:
+def replay(trace: TextIO, *, on_turn: Callable[[dict], None] | None = None) -> Result:
     """Replay one complete episode. Reject missing, extra or inconsistent samples."""
     header = json.loads(trace.readline())
     seed = header["seed"]
@@ -93,6 +93,8 @@ def replay(trace: TextIO) -> Result:
         decisions += len(actions)
         if _pack(recorded) != _pack(_turn(samples, fights)):
             raise ValueError(f"replay mismatch at line {line}")
+        if on_turn is not None:
+            on_turn(recorded)
     result = _result(game, decisions, capped)
     if _pack(json.loads(trace.readline())) != _pack(result._asdict()) or trace.read().strip():
         raise ValueError("invalid episode footer or trailing records")
