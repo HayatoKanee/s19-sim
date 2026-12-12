@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "s19-sim"
+version = "0.1.0"
+description = "Headless eight-seat economy experiments for Set 19"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+readme = "README.md"
+dependencies = []
+
+[project.scripts]
+s19sim = "s19sim.__main__:main"
+
+[tool.setuptools]
+packages = ["s19sim"]
+
+[tool.ruff]
+line-length = 100
