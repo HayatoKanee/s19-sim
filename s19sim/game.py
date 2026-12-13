@@ -4,20 +4,25 @@ from collections.abc import Mapping
 from random import Random
 from typing import NamedTuple
 
+from .arena import Battle, battle
 from .combat import Contest, contest
+from .formation import OFF_BOARD, PARTS, Piece, attach, check_layout, first_empty, move
 from .groups import board_unlocks
 from .market import Market
-from .player import ACTIONS, Observation, Player, Public, Unit
+from .player import ACTIONS, TACTICAL_ACTIONS, Observation, Player, Public, Unit
 from .rules import (
     BENCH,
     BY_TIER,
     GATED,
     MAX_ACTIONS,
     OPEN,
+    PROFILE,
+    PROFILES,
     ROUNDS,
     SEATS,
     SHOP,
     SUPPLY,
+    TACTICAL,
     XP,
     Round,
     income,
@@ -31,10 +36,25 @@ class Fight(NamedTuple):
     damage: int
 
 
+class TacticalFight(NamedTuple):
+    left: int
+    right: int
+    ghost: bool
+    damage: int
+    detail: Battle
+
+
 class Game:
-    def __init__(self, seed: int = 0, *, resolve: Contest = contest):
-        self.resolve = resolve
-        self.players = [Player(i) for i in range(SEATS)]
+    def __init__(self, seed: int = 0, *, resolve: Contest | None = None, profile: str = PROFILE):
+        if profile not in PROFILES.values():
+            raise ValueError("unknown simulation profile")
+        self.profile = profile
+        self.tactical = profile == TACTICAL
+        self.actions = TACTICAL_ACTIONS if self.tactical else ACTIONS
+        default_contest = battle if self.tactical else contest
+        self.resolve = default_contest if resolve is None else resolve
+        self.players = [Player(i, bag=[] if self.tactical else None) for i in range(SEATS)]
+        self._loot = [Random(f"{seed}/loot/{i}") for i in range(SEATS)]
         self.market = Market()
         self.index = 0
         self.placements = [0] * SEATS
@@ -45,8 +65,11 @@ class Game:
         self._ties = Random(f"{seed}/ties")
         starters = [key for key in BY_TIER[0] if key in OPEN]
         for p in self.players:
-            for key in self._shops[p.seat].sample(starters, 3):
-                p.board.append(Unit(key))
+            if self.tactical:
+                for _ in range(2):
+                    p.grant(self._loot[p.seat].choice(PARTS))
+            for cell, key in zip((2, 4, 24), self._shops[p.seat].sample(starters, 3), strict=True):
+                p.board.append(Piece(key, cell=cell) if self.tactical else Unit(key))
                 self.market.stock[key] -= 1
         self._refresh(self.players.copy())
 
@@ -98,9 +121,10 @@ class Game:
             others,
             p.remaining,
             p.legal(),
+            tuple(p.bag) if p.bag is not None else None,
         )
 
-    def step(self, actions: Mapping[int, int]) -> tuple[Fight, ...]:
+    def step(self, actions: Mapping[int, int]) -> tuple[Fight | TacticalFight, ...]:
         """Commit one action per ready seat after validating the entire batch."""
         seats = self.ready
         if not seats or set(actions) != set(seats) or any(type(i) is not int for i in actions):
@@ -111,7 +135,7 @@ class Game:
         rolling = []
         for i in seats:
             p = self.players[i]
-            kind, src, dst = ACTIONS[actions[i]]
+            kind, src, dst = self.actions[actions[i]]
             p.remaining -= 1
             match kind:
                 case "end":
@@ -128,14 +152,33 @@ class Game:
                     p.buy(src)
                 case "sell_board" | "sell_bench":
                     unit = (p.board if kind == "sell_board" else p.bench).pop(src)
+                    if p.bag is not None:
+                        p.bag.extend(unit.items)
                     p.gold += unit.refund
                     self.market.stock[unit.key] += unit.copies
                 case "field":
-                    p.board.append(p.bench.pop(src))
+                    unit = p.bench.pop(src)
+                    p.board.append(
+                        unit._replace(cell=first_empty(p.board)) if self.tactical else unit
+                    )
                 case "recall":
-                    p.bench.append(p.board.pop(src))
+                    unit = p.board.pop(src)
+                    p.bench.append(unit._replace(cell=OFF_BOARD) if self.tactical else unit)
                 case "swap":
-                    p.bench[src], p.board[dst] = p.board[dst], p.bench[src]
+                    incoming, outgoing = p.bench[src], p.board[dst]
+                    if self.tactical:
+                        incoming = incoming._replace(cell=outgoing.cell)
+                        outgoing = outgoing._replace(cell=OFF_BOARD)
+                    p.bench[src], p.board[dst] = outgoing, incoming
+                case "move":
+                    move(p.board, src, dst)
+                case "equip":
+                    piece = p.board[dst]
+                    items = attach(piece.items, p.bag[src])
+                    if items is None:
+                        raise AssertionError("equipment mask mismatch")
+                    p.bag.pop(src)
+                    p.board[dst] = piece._replace(items=items)
                 case _:
                     raise RuntimeError(f"unhandled action {kind}")
         self._refresh(rolling)
@@ -143,8 +186,12 @@ class Game:
             p.record_roll(self.round)
         return () if self.ready else self._advance()
 
-    def _fight(self, a: Player, b: Player, ghost: bool) -> Fight:
-        damage = self.resolve(tuple(a.board), tuple(b.board), self.round.stage, self._battles)
+    def _fight(self, a: Player, b: Player, ghost: bool) -> Fight | TacticalFight:
+        outcome = self.resolve(tuple(a.board), tuple(b.board), self.round.stage, self._battles)
+        if self.resolve is battle:
+            damage, detail = outcome
+        else:
+            damage, detail = outcome, None
         if type(damage) is not int or damage == 0:
             raise ValueError("contest must return nonzero signed integer damage")
         for player, signed in ((a, damage), (b, -damage)):
@@ -153,9 +200,11 @@ class Game:
             player.hp += min(0, signed)
             player.gold += int(signed > 0)
             player.record_combat(signed > 0, max(0, signed))
+        if detail is not None:
+            return TacticalFight(a.seat, b.seat, ghost, damage, detail)
         return Fight(a.seat, b.seat, ghost, damage)
 
-    def _advance(self) -> tuple[Fight, ...]:
+    def _advance(self) -> tuple[Fight | TacticalFight, ...]:
         lineup = self.live
         for player in lineup:
             for key in board_unlocks(player.board, player.level):
@@ -180,6 +229,8 @@ class Game:
             self.index += 1
             refresh = []
             for p in self.live:
+                if self.tactical and self.round.number == 1:
+                    p.grant(self._loot[p.seat].choice(PARTS))
                 total, interest = income(p.gold, p.streak)
                 p.record_interest(interest)
                 p.gold += total
@@ -207,6 +258,10 @@ class Game:
                 and 0 <= p.xp < XP.get(p.level, 1)
             ):
                 raise AssertionError(f"invalid economy or capacity on seat {p.seat}")
+            if self.tactical and not self.placements[p.seat]:
+                check_layout(p.board, p.bench, p.bag, p.grants)
+                if len(p.grants) != self.round.stage:
+                    raise AssertionError("incorrect stage loot")
             if not set(p.pending) <= p.unlocked <= GATED:
                 raise AssertionError("invalid unlock queue")
             for key in p.shop:

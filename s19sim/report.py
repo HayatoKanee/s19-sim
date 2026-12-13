@@ -6,9 +6,10 @@ from pathlib import Path
 
 from .catalog import _load, audit, digest
 from .episodes import replay
+from .formation import RECIPES
 from .groups import GROUPS
-from .player import ACTIONS
-from .rules import COST, PROFILE, SEATS, XP
+from .player import ACTIONS, TACTICAL_ACTIONS
+from .rules import COST, SEATS, TACTICAL, XP
 
 # Indices into the audited, sorted external trait ID list. Ordered as groups.GROUPS.
 TRAIT_IDS = (
@@ -100,6 +101,8 @@ def build_report(source: Path, data: Path | None = None, start: str | None = Non
                     "pending",
                 )
             }
+            if "bag" in obs:
+                step["bag"] = obs["bag"]
             step["action"] = sample["action"]
             step["choices"] = len(obs["legal"])
             current["steps"][obs["seat"]].append(step)
@@ -107,13 +110,17 @@ def build_report(source: Path, data: Path | None = None, start: str | None = Non
             current["fights"] = turn["fights"]
 
     with source.open(encoding="utf-8") as f:
-        seed = json.loads(f.readline())["seed"]
+        header = json.loads(f.readline())
+        seed = header["seed"]
+        profile = header["profile"]
         f.seek(0)
         result = replay(f, on_turn=collect)
     if start is not None and start not in rounds:
         raise ValueError(f"round {start} is not in this match")
     return {
-        "profile": PROFILE,
+        "profile": profile,
+        "tactical": profile == TACTICAL,
+        "recipes": RECIPES,
         "seed": seed,
         "result": result._asdict(),
         "start": list(rounds).index(start) if start else 0,
@@ -121,13 +128,16 @@ def build_report(source: Path, data: Path | None = None, start: str | None = Non
         "languages": languages(data),
         "cost": COST,
         "xp": XP,
-        "actions": ACTIONS,
+        "actions": TACTICAL_ACTIONS if profile == TACTICAL else ACTIONS,
         "groups": [sorted(group) for group in GROUPS],
     }
 
 
 def render(payload: dict) -> str:
-    template = files("s19sim").joinpath("viewer.html").read_text(encoding="utf-8")
+    root = files("s19sim")
+    template = root.joinpath("viewer.html").read_text(encoding="utf-8")
+    for marker, filename in (("/*__STYLE__*/", "viewer.css"), ("/*__VIEW__*/", "viewer.js")):
+        template = template.replace(marker, root.joinpath(filename).read_text(encoding="utf-8"))
     # No external input may terminate the JSON script element. Labels use textContent in JS.
     value = json.dumps(payload, ensure_ascii=True, separators=(",", ":")).replace("<", r"\u003c")
     return template.replace("__REPORT_DATA__", value)

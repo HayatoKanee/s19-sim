@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "s19-sim"
-version = "0.2.0"
-description = "Headless eight-seat economy experiments for Set 19"
+version = "0.3.0"
+description = "Headless eight-seat economy and formation experiments for Set 19"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
@@ -19,7 +19,7 @@ s19sim = "s19sim.__main__:main"
 packages = ["s19sim"]
 
 [tool.setuptools.package-data]
-s19sim = ["viewer.html"]
+s19sim = ["viewer.html", "viewer.css", "viewer.js"]
 
 [tool.ruff]
 line-length = 100

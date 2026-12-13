@@ -4,14 +4,14 @@ from collections.abc import Callable
 from random import Random
 
 from .groups import group_counts
-from .player import Unit
-from .rules import COST
+from .player import Token
+from .rules import COST, STAGE_DAMAGE
 
-Board = tuple[Unit, ...]
+Board = tuple[Token, ...]
 Contest = Callable[[Board, Board, int, Random], int]
 
 
-def rating(unit: Unit) -> int:
+def rating(unit: Token) -> int:
     return (4 + COST[unit.key]) * (1, 2, 4)[unit.stars - 1]
 
 
@@ -24,7 +24,7 @@ def contest(left: Board, right: Board, stage: int, rng: Random) -> int:
         return (sum(map(rating, board)) + bonus) * rng.randint(85, 115)
 
     diff = score(left) - score(right)
-    damage = (0, 0, 2, 4, 6, 9, 12, 18, 30)[stage] + 1 + min(9, abs(diff) // 800)
+    damage = STAGE_DAMAGE[stage] + 1 + min(9, abs(diff) // 800)
     if diff == 0:
         return rng.choice((-damage, damage))
     return damage if diff > 0 else -damage

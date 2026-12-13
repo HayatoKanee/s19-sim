@@ -7,7 +7,7 @@ from typing import NamedTuple, TextIO
 from .game import Game
 from .player import Observation
 from .policies import Policy
-from .rules import PROFILE, SEATS
+from .rules import PROFILE, SEATS, TACTICAL
 
 SCHEMA = "s19sim/1"
 
@@ -24,11 +24,18 @@ def _pack(row: dict) -> str:
 
 
 def _row(obs: Observation, action: int) -> dict:
-    return {"observation": obs._asdict(), "action": action}
+    row = obs._asdict()
+    if obs.bag is None:
+        del row["bag"]
+    return {"observation": row, "action": action}
 
 
-def _header(seed: int) -> dict:
-    return {"schema": SCHEMA, "profile": PROFILE, "seed": seed}
+def _header(seed: int, profile: str) -> dict:
+    return {
+        "schema": "s19sim/2" if profile == TACTICAL else SCHEMA,
+        "profile": profile,
+        "seed": seed,
+    }
 
 
 def _turn(samples: list, fights: tuple) -> dict:
@@ -40,14 +47,19 @@ def _result(game: Game, decisions: int, capped: int) -> Result:
 
 
 def play(
-    seed: int, policies: Sequence[Policy], *, trace: TextIO | None = None, check: bool = False
+    seed: int,
+    policies: Sequence[Policy],
+    *,
+    trace: TextIO | None = None,
+    check: bool = False,
+    profile: str = PROFILE,
 ) -> Result:
     if len(policies) != SEATS:
         raise ValueError("expected eight policies")
-    game = Game(seed)
+    game = Game(seed, profile=profile)
     decisions = capped = 0
     if trace is not None:
-        print(_pack(_header(seed)), file=trace)
+        print(_pack(_header(seed, profile)), file=trace)
     while not game.done:
         samples, actions = [], {}
         for seat in game.ready:
@@ -73,9 +85,10 @@ def replay(trace: TextIO, *, on_turn: Callable[[dict], None] | None = None) -> R
     """Replay one complete episode. Reject missing, extra or inconsistent samples."""
     header = json.loads(trace.readline())
     seed = header["seed"]
-    if type(seed) is not int or header != _header(seed):
+    profile = header["profile"]
+    if type(seed) is not int or header != _header(seed, profile):
         raise ValueError("unsupported trace header")
-    game = Game(seed)
+    game = Game(seed, profile=profile)
     decisions = capped = 0
     line = 1
     while not game.done:

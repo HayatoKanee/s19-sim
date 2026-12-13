@@ -3,8 +3,10 @@
 from collections.abc import Callable
 from random import Random
 
+from .arena import BACK, FRONT
 from .combat import rating
-from .player import END, INDEX, ROLL, XP_BUY, Action, Observation, Unit
+from .formation import COLUMNS, GUARD, PARTS, RECIPES, VITALITY
+from .player import END, INDEX, ROLL, TACTICAL_INDEX, XP_BUY, Action, Observation, Unit
 from .rules import COST
 
 Policy = Callable[[Observation], int]
@@ -29,7 +31,7 @@ def baseline(obs: Observation) -> int:
         if action not in obs.legal:
             continue
         unit = Unit(key)
-        pairs = owned.count(unit)
+        pairs = sum(u.key == key and u.stars == 1 for u in owned)
         if pairs == 2:
             return action
         if len(obs.board) < obs.level or (
@@ -44,6 +46,44 @@ def baseline(obs: Observation) -> int:
         return XP_BUY
     if ROLL in obs.legal and obs.gold >= reserve + 2 and len(obs.bench) < 8:
         return ROLL
+    return plan_formation(obs) if obs.bag is not None else END
+
+
+def plan_formation(obs: Observation) -> int:
+    """A simple, convergent positioning and crafting policy for tactical runs."""
+    if not obs.board:
+        return END
+    if obs.bag:
+        want_front = RECIPES[obs.bag[0]][0] in (GUARD, VITALITY)
+        candidates = [
+            j for j in range(len(obs.board)) if TACTICAL_INDEX[Action("equip", 0, j)] in obs.legal
+        ]
+
+        def priority(j: int) -> tuple[bool, bool, int]:
+            piece = obs.board[j]
+            return (
+                any(k in PARTS for k in piece.items),
+                piece.key in (FRONT if want_front else BACK),
+                rating(piece),
+            )
+
+        if candidates:
+            return TACTICAL_INDEX[Action("equip", 0, max(candidates, key=priority))]
+    # Preserve columns when upgrades reorder the compact board list.
+    preferred = [0 if u.key in FRONT else 3 if u.key in BACK else 1 for u in obs.board]
+    settled = {
+        u.cell for u, row in zip(obs.board, preferred, strict=True) if u.cell // COLUMNS == row
+    }
+    occupied = {u.cell for u in obs.board}
+    for i, row in enumerate(preferred):
+        if obs.board[i].cell in settled:
+            continue
+        candidates = [
+            row * COLUMNS + c for c in (3, 2, 4, 1, 5, 0, 6) if row * COLUMNS + c not in settled
+        ]
+        if candidates:
+            cell = next((c for c in candidates if c not in occupied), candidates[0])
+            return TACTICAL_INDEX[Action("move", i, cell)]
     return END
 
 

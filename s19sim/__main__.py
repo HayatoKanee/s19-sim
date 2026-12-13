@@ -9,7 +9,7 @@ from .catalog import audit
 from .episodes import play, replay
 from .policies import make_policy
 from .report import export_view
-from .rules import GATED, PROFILE, SEATS
+from .rules import GATED, PROFILE, PROFILES, SEATS
 
 
 def main() -> None:
@@ -18,6 +18,7 @@ def main() -> None:
     run = commands.add_parser("run", help="simulate consecutive seeds")
     run.add_argument("--games", type=int, default=1)
     run.add_argument("--seed", type=int, default=19)
+    run.add_argument("--profile", choices=tuple(PROFILES), default="economy")
     policies = ["baseline", "random", "hold"]
     run.add_argument("--policy", choices=policies, default="baseline")
     run.add_argument("--opponents", choices=policies, help="override seats 1 to 7")
@@ -53,14 +54,16 @@ def main() -> None:
             with args.trace.open("x", encoding="utf-8") if args.trace else nullcontext() as f:
                 for seed in range(args.seed, args.seed + args.games):
                     agents = [make_policy(name, seed, seat) for seat, name in enumerate(names)]
-                    result = play(seed, agents, check=args.check, trace=f)
+                    result = play(
+                        seed, agents, check=args.check, trace=f, profile=PROFILES[args.profile]
+                    )
                     decisions += result.decisions
                     capped += result.capped
                     ranks.append(result.placements[0])
             print(
                 json.dumps(
                     {
-                        "profile": PROFILE,
+                        "profile": PROFILES[args.profile],
                         "seed": args.seed,
                         "games": args.games,
                         "policy": args.policy,

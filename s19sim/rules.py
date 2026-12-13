@@ -3,10 +3,13 @@
 from typing import NamedTuple
 
 PROFILE = "s19.1-economy-v1"
+TACTICAL = "s19.1-tactical-v1"
+PROFILES = {"economy": PROFILE, "tactical": TACTICAL}
 SEATS = 8
 BENCH = 9
 SHOP = 5
 MAX_ACTIONS = 32
+STAGE_DAMAGE = (0, 0, 2, 4, 6, 9, 12, 18, 30)
 COST = (1,) * 15 + (2,) * 18 + (3,) * 16 + (4,) * 22 + (5,) * 19 + (7,) * 4
 TIER = tuple(min(cost, 5) for cost in COST)
 SUPPLY = tuple((30, 25, 18, 10, 9)[tier - 1] for tier in TIER)
@@ -81,6 +84,11 @@ class Round(NamedTuple):
 
 # Carousel is a gap between decision rounds. The horizon ends on the last PvP.
 ROUNDS = tuple(Round(s, n) for s in range(2, 9) for n in (1, 2, 3, 5, 6, 7) if (s, n) != (8, 7))
+
+
+def sale_price(key: int, copies: int) -> int:
+    cost = COST[key]
+    return copies * cost - int(cost > 1 and copies > 1)
 
 
 def income(gold: int, streak: int) -> tuple[int, int]:

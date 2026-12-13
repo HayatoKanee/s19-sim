@@ -3,7 +3,8 @@
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
-from .rules import BENCH, COST, GATED, MAX_ACTIONS, SHOP, XP, Round
+from .formation import BAG_SIZE, CELLS, Piece, attach, merge_pieces
+from .rules import BENCH, COST, GATED, MAX_ACTIONS, SHOP, XP, Round, sale_price
 
 
 class Unit(NamedTuple):
@@ -16,8 +17,10 @@ class Unit(NamedTuple):
 
     @property
     def refund(self) -> int:
-        cost = COST[self.key]
-        return self.copies * cost - int(cost > 1 and self.stars > 1)
+        return sale_price(self.key, self.copies)
+
+
+Token = Unit | Piece
 
 
 class Action(NamedTuple):
@@ -41,13 +44,18 @@ ACTIONS = (
 )
 INDEX = {action: i for i, action in enumerate(ACTIONS)}
 END, ROLL, XP_BUY, LOCK = range(4)
+TACTICAL_ACTIONS = ACTIONS + (
+    *(Action("move", i, j) for i in range(10) for j in range(CELLS)),
+    *(Action("equip", i, j) for i in range(BAG_SIZE) for j in range(10)),
+)
+TACTICAL_INDEX = {a: i for i, a in enumerate(TACTICAL_ACTIONS)}
 
 
 class Public(NamedTuple):
     seat: int
     hp: int
     level: int
-    board: tuple[Unit, ...]
+    board: tuple[Token, ...]
 
 
 class Observation(NamedTuple):
@@ -58,8 +66,8 @@ class Observation(NamedTuple):
     xp: int
     gold: int
     streak: int
-    board: tuple[Unit, ...]
-    bench: tuple[Unit, ...]
+    board: tuple[Token, ...]
+    bench: tuple[Token, ...]
     shop: tuple[int | None, ...]
     locked: bool
     unlocked: tuple[int, ...]
@@ -71,6 +79,7 @@ class Observation(NamedTuple):
     opponents: tuple[Public, ...]
     remaining: int
     legal: tuple[int, ...]
+    bag: tuple[int, ...] | None = None
 
 
 @dataclass
@@ -81,8 +90,8 @@ class Player:
     xp: int = 2
     hp: int = 100
     streak: int = 0
-    board: list[Unit] = field(default_factory=list)
-    bench: list[Unit] = field(default_factory=list)
+    board: list[Token] = field(default_factory=list)
+    bench: list[Token] = field(default_factory=list)
     shop: list[int | None] = field(default_factory=lambda: [None] * SHOP)
     locked: bool = False
     unlocked: set[int] = field(default_factory=set)
@@ -93,8 +102,16 @@ class Player:
     damage_with_65: int = 0
     high_level_streak: int = 0
     remaining: int = MAX_ACTIONS
+    bag: list[int] | None = None
+    grants: list[int] = field(default_factory=list)
 
-    def inventory(self) -> list[Unit]:
+    def grant(self, part: int) -> None:
+        if self.bag is None or len(self.grants) >= BAG_SIZE:
+            raise ValueError("unexpected component grant")
+        self.grants.append(part)
+        self.bag.append(part)
+
+    def inventory(self) -> list[Token]:
         return self.board + self.bench
 
     def add_xp(self, amount: int) -> None:
@@ -152,7 +169,7 @@ class Player:
         for i, key in enumerate(self.shop):
             if key is None or COST[key] > self.gold:
                 continue
-            if bench < BENCH or self.inventory().count(Unit(key)) >= 2:
+            if bench < BENCH or sum(u.key == key and u.stars == 1 for u in self.inventory()) >= 2:
                 result.append(INDEX[Action("buy", i)])
         for i in range(board):
             result.append(INDEX[Action("sell_board", i)])
@@ -163,6 +180,14 @@ class Player:
             if board < self.level:
                 result.append(INDEX[Action("field", i)])
             result.extend(range(INDEX[Action("swap", i, 0)], INDEX[Action("swap", i, 0)] + board))
+        if self.bag is not None:
+            for i, piece in enumerate(self.board):
+                start = TACTICAL_INDEX[Action("move", i, 0)]
+                result.extend(range(start, start + piece.cell))
+                result.extend(range(start + piece.cell + 1, start + CELLS))
+                for j, item in enumerate(self.bag):
+                    if attach(piece.items, item) is not None:
+                        result.append(TACTICAL_INDEX[Action("equip", j, i)])
         return tuple(result)
 
     def buy(self, slot: int) -> None:
@@ -172,15 +197,18 @@ class Player:
         self.shop[slot] = None
         self.gold -= COST[key]
         self.ignored.pop(key, None)
-        self.bench.append(Unit(key))
+        self.bench.append(Unit(key) if self.bag is None else Piece(key))
         for stars in (1, 2):
-            old = Unit(key, stars)
-            if self.inventory().count(old) < 3:
+            matches = [u for u in self.inventory() if u.key == key and u.stars == stars]
+            if len(matches) < 3:
                 break
-            # Prefer carrying the result forward on the board.
-            destination = self.board if old in self.board else self.bench
-            for _ in range(3):
+            # Board entries come first. Keep the field position and all materials.
+            selected = matches[:3]
+            destination = self.board if selected[0] in self.board else self.bench
+            for old in selected:
                 (self.bench if old in self.bench else self.board).remove(old)
-            destination.append(Unit(key, stars + 1))
+            destination.append(
+                Unit(key, stars + 1) if self.bag is None else merge_pieces(selected, self.bag)
+            )
         if key in (51, 67) and any(u.key == key and u.stars >= 2 for u in self.inventory()):
             self.unlock(73)

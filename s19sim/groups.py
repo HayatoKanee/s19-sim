@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable
 
-from .player import Unit
+from .player import Token
 
 GROUPS = (
     frozenset([0, 12, 15, 25, 36, 47, 52, 56, 61, 75]),  # 0
@@ -48,13 +48,13 @@ QUESTS = (
 )
 
 
-def group_counts(board: Iterable[Unit]) -> tuple[int, ...]:
+def group_counts(board: Iterable[Token]) -> tuple[int, ...]:
     """Number of distinct IDs in each group, suitable for observation features."""
     keys = {unit.key for unit in board}
     return tuple(len(keys & group) for group in GROUPS)
 
 
-def board_unlocks(board: Iterable[Unit], level: int) -> Iterable[int]:
+def board_unlocks(board: Iterable[Token], level: int) -> Iterable[int]:
     stars = {}
     for unit in board:
         stars[unit.key] = max(unit.stars, stars.get(unit.key, 0))
