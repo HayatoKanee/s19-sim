@@ -12,6 +12,7 @@ from .flight import FlightStudy
 from .mechanics import select_study
 from .probe import MODELS, _board, _loadout, _predict, _score, _speed_cells
 from .rules import MATCH_ROUNDS, damage_schedule
+from .season_rules import recorded_season
 from .skirmish import Skirmish, Trial
 from .timing_study import TimingStudy
 
@@ -251,6 +252,7 @@ def _forecast(
             model=model,
             gear=tuple(e for e in gear if e.tick == 0),
             perks=recorded_augments(row),
+            recorded=recorded_season(row, model),
             timings=False,
             samples=None,
             trace=measure if points else None,
@@ -336,7 +338,7 @@ def calibrate(
         raise ValueError("the timing study requires client or roles-v3")
     if not isinstance(rows, list) or not rows:
         raise ValueError("expected an array of recorded fights")
-    if model == DEFAULT_MODEL:
+    if model in (DEFAULT_MODEL, "season"):
         check_sources(rows)
     games = {}
     ids, rounds = set(), set()

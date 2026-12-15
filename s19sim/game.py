@@ -5,15 +5,25 @@ from random import Random
 from typing import NamedTuple
 
 from .arena import Battle, battle
-from .baseline import CLIENT, CLIENT_V3
+from .baseline import CLIENT, CLIENT_V3, CURRENT_PROFILES, SEASON
 from .combat import Contest, contest
-from .duel import duel
+from .duel import HZ, duel
 from .formation import OFF_BOARD, PARTS, Piece, attach, check_layout, first_empty, move
 from .groups import board_unlocks, item_unlocks
 from .market import Market
 from .match import NEUTRAL, Match
 from .ordered import duel_client, duel_client_v3, duel_v3
-from .player import ACTIONS, MATCH_ACTIONS, TACTICAL_ACTIONS, Observation, Player, Public, Unit
+from .player import (
+    ACTIONS,
+    COLLECT,
+    MATCH_ACTIONS,
+    SEASON_ACTIONS,
+    TACTICAL_ACTIONS,
+    Observation,
+    Player,
+    Public,
+    Unit,
+)
 from .refined import duel_v2
 from .rules import (
     BENCH,
@@ -40,6 +50,8 @@ from .rules import (
     income,
     thresholds,
 )
+from .season import duel_season
+from .season_rules import COLLABS, CombatTotals, SeasonState, deployment_unlocks
 from .skirmish import Skirmish, skirmish
 
 
@@ -72,15 +84,23 @@ class Game:
         self.profile = profile
         self.capture_frames = capture_frames
         self.tactical = profile in BOARD_PROFILES
-        self.match = Match(seed) if profile in MATCH_PROFILES else None
+        self.match = Match(seed, season=profile == SEASON) if profile in MATCH_PROFILES else None
         if self.match and resolve is not None:
             raise ValueError("full-match requires its built-in battle model")
         self.schedule = MATCH_ROUNDS if self.match else ROUNDS
         self.settlement: list[dict] | None = None
         self.actions = (
-            MATCH_ACTIONS if self.match else TACTICAL_ACTIONS if self.tactical else ACTIONS
+            SEASON_ACTIONS
+            if profile == SEASON
+            else MATCH_ACTIONS
+            if self.match
+            else TACTICAL_ACTIONS
+            if self.tactical
+            else ACTIONS
         )
-        if profile == CLIENT:
+        if profile == SEASON:
+            default_contest = duel_season
+        elif profile == CLIENT:
             default_contest = duel_client
         elif profile == CLIENT_V3:
             default_contest = duel_client_v3
@@ -96,6 +116,11 @@ class Game:
         self.players = [
             Player(i, bag=[] if self.tactical else None, profile=profile) for i in range(SEATS)
         ]
+        if profile == SEASON:
+            members = Random(f"{seed}/collab").choice(COLLABS)
+            self._band = [Random(f"{seed}/band/{i}") for i in range(SEATS)]
+            for p in self.players:
+                p.season = SeasonState(members)
         self._loot = [Random(f"{seed}/loot/{i}") for i in range(SEATS)]
         self.market = Market()
         self.index = 0
@@ -141,11 +166,22 @@ class Game:
         return tuple(p.seat for p in self.live if p.remaining)
 
     def _legal(self, p: Player) -> tuple[int, ...]:
-        return self.match.legal(p) if self.match else p.legal()
+        legal = self.match.legal(p) if self.match else p.legal()
+        if (
+            p.season is not None
+            and not self.match.queue
+            and not self.match.upgrades[p.seat]
+            and p.season.can_collect(p.board, p.gold)
+        ):
+            return (*legal, COLLECT)
+        return legal
 
     def _refresh(self, seats: list[Player]) -> None:
         if seats:
             self.market.refresh(seats, self.live, self._shops, self._draw_order)
+            for p in seats:
+                if p.season is not None:
+                    p.season = p.season.refresh(p.board, p.level, self._band[p.seat])
 
     def observe(self, seat: int) -> Observation:
         if seat not in self.ready:
@@ -177,7 +213,8 @@ class Game:
             self._legal(p),
             tuple(p.bag) if p.bag is not None else None,
             self.match.phase(self.round, seat) if self.match else None,
-            p.progress if self.profile == CLIENT else None,
+            p.progress if self.profile in CURRENT_PROFILES else None,
+            p.season,
         )
 
     def step(self, actions: Mapping[int, int]) -> tuple[Fight | TacticalFight, ...]:
@@ -199,6 +236,8 @@ class Game:
                     self.match.draft(p, src, self.market)
                 case "upgrade":
                     self.match.upgrade(p, src)
+                case "collect":
+                    p.season, p.gold = p.season.purchase(p.board, p.gold)
                 case "end":
                     p.remaining = 0
                 case "roll":
@@ -242,7 +281,7 @@ class Game:
                     p.board[dst] = piece._replace(items=items)
                 case _:
                     raise RuntimeError(f"unhandled action {kind}")
-            if self.profile == CLIENT and kind in {
+            if self.profile in CURRENT_PROFILES and kind in {
                 "equip",
                 "buy",
                 "field",
@@ -252,20 +291,32 @@ class Game:
             }:
                 for key in item_unlocks(p.board, p.level):
                     p.unlock(key)
+            if p.season is not None and kind in {"xp", "collect", "upgrade"}:
+                self._season_rewards(p)
         self._refresh(rolling)
         for p in rolling:
             p.record_roll(self.round)
         return () if self.ready else self._advance()
 
+    @staticmethod
+    def _season_rewards(p: Player) -> None:
+        for key in p.season.rewards(p.level, HZ):
+            p.unlock(key)
+
     def _fight(self, a: Player, b: Player, ghost: bool) -> Fight | TacticalFight:
         sides = (tuple(a.board), tuple(b.board), self.round.stage, self._battles)
-        contributions = [] if self.profile == CLIENT else None
+        contributions = [] if self.profile in CURRENT_PROFILES else None
+        options = {}
+        if a.season is not None:
+            totals = (CombatTotals(), CombatTotals())
+            options.update(season=(a.season, b.season), totals=totals)
         if self.match:
             outcome = self.resolve(
                 *sides,
                 perks=(self.match.perks[a.seat], self.match.perks[b.seat]),
                 schedule=damage_schedule(self.profile),
                 capture_frames=self.capture_frames,
+                **options,
                 **({"contributions": contributions} if contributions is not None else {}),
             )
         elif self.resolve is battle or self.resolve is skirmish:
@@ -296,6 +347,12 @@ class Game:
                 player.progress = player.progress.after_pvp(own, stats, kills)
                 for key in player.progress.rewards():
                     player.unlock(key)
+                if player.season is not None:
+                    measured = totals[0 if player is a else 1]
+                    player.season = player.season.after_pvp(
+                        player.board, measured, kills, signed > 0
+                    )
+                    self._season_rewards(player)
         if detail is not None:
             return TacticalFight(a.seat, b.seat, ghost, damage, detail)
         return Fight(a.seat, b.seat, ghost, damage)
@@ -310,6 +367,7 @@ class Game:
             perks=(self.match.perks[p.seat], ()),
             neutral_scale=20 if stage == 1 else 30 + 10 * stage,
             schedule=STAGE_DAMAGE,
+            **({"season": (p.season, None), "practice": True} if p.season is not None else {}),
             capture_frames=self.capture_frames,
         )
         # Practice has no effect on PvP streaks. Survivors earn a small bonus.
@@ -326,10 +384,17 @@ class Game:
             self._settle(closing)
             return ()
         for player in lineup:
-            if self.profile == CLIENT:
+            if player.season is not None:
+                self._season_rewards(player)
+                for key in deployment_unlocks(player.board, player.level):
+                    player.unlock(key)
+            if self.profile in CURRENT_PROFILES:
                 for key in item_unlocks(player.board, player.level):
                     player.unlock(key)
-            for key in board_unlocks(player.board, player.level, profile=self.profile):
+            members = player.season.collab if player.season is not None else ()
+            for key in board_unlocks(
+                player.board, player.level, profile=self.profile, collab=members
+            ):
                 player.unlock(key)
         fights = []
         if self.round.pvp:
@@ -394,6 +459,8 @@ class Game:
                 p.record_interest(interest)
                 p.gold += total + (self.match.income_bonus(p) if self.match else 0)
                 p.add_xp(2)
+            if p.season is not None:
+                self._season_rewards(p)
             if not p.locked:
                 refresh.append(p)
             p.locked = False
@@ -421,6 +488,10 @@ class Game:
                     self.match.check(self.round, p)
                 elif len(p.grants) != self.round.stage:
                     raise AssertionError("incorrect stage loot")
+            if self.profile == SEASON:
+                if p.season is None or p.season.collab != self.players[0].season.collab:
+                    raise AssertionError("missing or inconsistent lobby group")
+                p.season.check()
             if not set(p.pending) <= p.unlocked <= p.gated:
                 raise AssertionError("invalid unlock queue")
             for key in p.shop:

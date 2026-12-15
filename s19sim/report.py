@@ -5,13 +5,13 @@ from importlib.resources import files
 from pathlib import Path
 
 from . import duel, refined
-from .baseline import CLIENT, target_fields
+from .baseline import CLIENT, CURRENT_PROFILES, SEASON, target_fields
 from .catalog import _load, audit, digest
 from .episodes import replay
 from .formation import RECIPES, Piece
 from .groups import GROUPS
 from .odds import matchup_counts, matchup_odds
-from .player import ACTIONS, MATCH_ACTIONS, TACTICAL_ACTIONS
+from .player import ACTIONS, COLLECT, MATCH_ACTIONS, SEASON_ACTIONS, TACTICAL_ACTIONS
 from .reference import compare, read_reference
 from .rules import (
     BOARD_PROFILES,
@@ -24,6 +24,7 @@ from .rules import (
     damage_schedule,
     thresholds,
 )
+from .season_rules import SeasonState, choose_instruments
 from .skirmish import OVERTIME, TICKS_PER_SECOND
 from .stats import CLIENT_TABLE, TABLE
 
@@ -90,6 +91,14 @@ def languages(data: Path | None) -> dict:
     return packs
 
 
+def _simulated_season(step: dict) -> SeasonState:
+    state = step["season"]
+    band = tuple(state["band"])
+    if step["action"] == COLLECT:
+        band = (*band, state["offer"])
+    return SeasonState(tuple(state["collab"]), band)
+
+
 def _matchup_rows(row: dict, stage: int, seeds: int) -> dict:
     """Only use pairings, initial pieces and chosen perks. Do not use combat results."""
     result = {}
@@ -99,8 +108,11 @@ def _matchup_rows(row: dict, stage: int, seeds: int) -> dict:
             for team in detail[1:3]
         ]
         perks = tuple(row["steps"][seat][-1]["phase"]["perks"] for seat in (a, b))
-        counts = matchup_counts(*teams, stage, seeds, perks)
-        base = damage_schedule(CLIENT)[stage]
+        season = None
+        if "season" in row["steps"][a][-1]:
+            season = tuple(_simulated_season(row["steps"][seat][-1]) for seat in (a, b))
+        counts = matchup_counts(*teams, stage, seeds, perks, season=season)
+        base = damage_schedule(SEASON if season else CLIENT)[stage]
         result[a] = {"opponent": b, "ghost": ghost, **matchup_odds(counts, base)}
         if not ghost:
             result[b] = {"opponent": a, "ghost": False, **matchup_odds(counts, base, side="right")}
@@ -136,6 +148,9 @@ def build_report(
                     "pending",
                 )
             }
+            if "season" in obs:
+                step["season"] = obs["season"]
+                step["instruments"] = choose_instruments([Piece(*u) for u in obs["board"]])
             if "bag" in obs:
                 step["bag"] = obs["bag"]
             if "phase" in obs:
@@ -162,7 +177,7 @@ def build_report(
     if type(odds_seeds) is not int or odds_seeds < 0:
         raise ValueError("odds seeds must be nonnegative")
     if odds_seeds:
-        if profile != CLIENT:
+        if profile not in CURRENT_PROFILES:
             raise ValueError("replay odds require the current client profile")
         for label, row in rounds.items():
             if row.get("kind") == "pvp":
@@ -173,7 +188,7 @@ def build_report(
         "compact": header.get("frames") is False,
         "tactical": profile in BOARD_PROFILES,
         "baseStats": CLIENT_TABLE
-        if profile == CLIENT
+        if profile in CURRENT_PROFILES
         else TABLE
         if profile in (TACTICAL_V2, *MATCH_PROFILES)
         else None,
@@ -192,7 +207,9 @@ def build_report(
         "languages": languages(data),
         "cost": COST,
         "xp": thresholds(profile),
-        "actions": MATCH_ACTIONS
+        "actions": SEASON_ACTIONS
+        if profile == SEASON
+        else MATCH_ACTIONS
         if profile in MATCH_PROFILES
         else TACTICAL_ACTIONS
         if profile in BOARD_PROFILES

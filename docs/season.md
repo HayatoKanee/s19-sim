@@ -27,6 +27,8 @@ Optional `scenarios` apply to `odds` only. Each named case replaces whole fields
 
 ## Supported effects
 
+Use [the season trial](season-trial.md) to carry a subset of these effects into a complete match. The standard `client` policy pool stays unchanged.
+
 | Tags | Interpretation in the model |
 | --- | --- |
 | `boxing_lessons`, `group_hug`, `group_hug_ii` | Fixed local front row and adjacent allies are counted once at deployment, independently on both sides. |
@@ -44,5 +46,9 @@ See the [item ID mappings](../s19sim/validation/opening_check.py) and [numeric d
 - The first packet applies `last_whisper` or `void_staff` before mitigation. A shorter application does not shorten the remaining shred. Burn ticks do not refresh either effect.
 - `quicksilver` prevents modeled stuns and slows through the first 18 seconds. `archangel` starts a five-second clock at equip time. `crownguard` uses an independent eight-second shield. Stoneplate copies stack, using the current attacker count.
 - `hand` samples its attack bonus at the next action step. `gunblade` selects a living ally with the lowest health fraction, including the holder. Healing order and special ability interactions still need independent clips.
+
+- `sterak` and `radiant_sterak` have separate four- and six-second linear shield decay clocks. The model preserves unrelated shields. `bloodthirster` gives a one-time shield and extra sustain. `edge_of_night` and its radiant variant drop focus for an assumed second on a nonlethal hit and cleanse modeled debuffs.
+- `bramble` responds to direct attacks after a one-tick delay. `ionic_spark` and `evenshroud` check the two-hex radius when an effect lands. Multiple resistance reductions of the same type do not multiply. `sunfire` prefers a nearby unburned target. `deathcap` and `deathblade` multiply bonus stats with integer rounding.
+- `radiant_hand` and `radiant_stoneplate` have distinct stats and effects. Use `ionic_emblem` for a bearer gaining Ionic membership in `season`. The default model uses only the emblem's stat bonuses. Abstract components in self-play still follow the original simplified recipe table.
 
 An opening with unrecognized equipment, effects or identities is a sensitivity study. Keep it out of the fully reviewed subset. See the [stage audit](stages.md).

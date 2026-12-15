@@ -5,7 +5,7 @@ import json
 import sys
 from pathlib import Path
 
-from .freeze import freeze, verify
+from .freeze import COMPARISONS, freeze, verify
 from .inventory import draft, export_windows, inventory, scan
 from .measurement import measure
 from .review import approve
@@ -57,6 +57,12 @@ def parser():
     )
     f.add_argument("--seeds", type=int, default=1000)
     f.add_argument("--trace-seeds", type=int, default=100)
+    f.add_argument(
+        "--comparison",
+        choices=tuple(COMPARISONS),
+        default="timing",
+        help="pair two timing studies or the client and season profiles",
+    )
     command("verify", "Verify protocol and every forecast", "frozen", pin=True)
     m = command(
         "measure", "Measure meters after sealing", "frozen", "scans", "out", workers=True, pin=True
@@ -217,6 +223,7 @@ def main(argv=None):
                     args.seeds,
                     args.trace_seeds,
                     args.workers,
+                    comparison=args.comparison,
                 )
             )
             return 0

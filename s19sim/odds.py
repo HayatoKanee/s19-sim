@@ -5,11 +5,13 @@ from collections.abc import Sequence
 from math import sqrt
 from random import Random
 
-from .baseline import CLIENT, target_fields
+from .baseline import CLIENT, SEASON, target_fields
 from .formation import Piece
 from .ordered import duel_client
 from .player import Observation
 from .rules import MATCH_ROUNDS, damage_schedule
+from .season import duel_season
+from .season_rules import SeasonState
 
 
 def _wilson95(hits: int, n: int) -> list[float]:
@@ -61,19 +63,24 @@ def matchup_counts(
     stage: int,
     seeds: int,
     perks: tuple[Sequence[str], Sequence[str]],
+    *,
+    season: tuple[SeasonState, SeasonState | None] | None = None,
 ) -> Counter[int]:
     """Resample a paired deployment with fresh local generators."""
     if type(seeds) is not int or seeds < 1:
         raise ValueError("seeds must be positive")
     counts = Counter()
+    run = duel_season if season is not None else duel_client
+    options = {"season": season} if season is not None else {}
     for i in range(seeds):
-        damage, _ = duel_client(
+        damage, _ = run(
             left,
             right,
             stage,
             Random(i),
             perks=perks,
-            schedule=damage_schedule(CLIENT),
+            schedule=damage_schedule(SEASON if season is not None else CLIENT),
+            **options,
             capture_frames=False,
         )
         counts[damage] += 1
@@ -96,18 +103,27 @@ def scout_odds(obs: Observation, seeds: int = 100, *, opponent: int | None = Non
     rivals = [p for p in obs.opponents if opponent is None or p.seat == opponent]
     if not rivals:
         raise ValueError("opponent must be a live rival seat")
-    schedule = damage_schedule(CLIENT)
+    profile = SEASON if obs.season is not None else CLIENT
+    schedule = damage_schedule(profile)
     result = []
     for p in rivals:
         if not all(isinstance(u, Piece) for u in (*obs.board, *p.board)):
             raise ValueError("scouting requires positioned pieces")
-        counts = matchup_counts(obs.board, p.board, rnd.stage, seeds, (obs.phase.perks, ()))
+        counts = matchup_counts(
+            obs.board,
+            p.board,
+            rnd.stage,
+            seeds,
+            (obs.phase.perks, ()),
+            season=(obs.season, None) if obs.season is not None else None,
+        )
         result.append({"opponent": p.seat, **matchup_odds(counts, schedule[rnd.stage])})
     fields = ("win_rate", "loss_rate", "draw_rate", "expected_hp_loss", "expected_opponent_hp_loss")
     # Opponent means use common random numbers. Do not pool them as independent trials.
     return {
-        "profile": CLIENT,
-        **target_fields(CLIENT),
+        "profile": profile,
+        **target_fields(profile),
+        **({"rival_band": "unknown"} if obs.season is not None else {}),
         "seat": obs.seat,
         "round": obs.round,
         "seeds_per_opponent": seeds,

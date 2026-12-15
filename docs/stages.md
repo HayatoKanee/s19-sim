@@ -24,6 +24,40 @@ The majority prediction was correct in 5/7 fights. Predicting left every time al
 
 We separately sealed the two timing studies in the validation pipeline. The printed `score` summary weights games equally. The adjacent `by_stage` field in `results.json` shows the number of registered, excluded, simulated and labelled cases at each stage. Winner-only reviews contribute a Brier score. They do not enter signed loss scores.
 
+## Client and season on the same inputs
+
+We ran the original seven provisional deployments again with [the season trial](season-trial.md) and the default client profile. This is a retrospective comparison. The recordings had already been reviewed. We used 1,000 seeds per opening and profile, retaining 30 traces each for meter comparisons. Both the opening records and the independently re-extracted measurement cases matched the earlier files. Eight of 15 registered openings stayed excluded. None of the seven had a fully confirmed roster, equipment and augment list.
+
+| Measure | Client v4 | Season trial |
+| --- | ---: | ---: |
+| Majority winner, per fight | 5/7 | 5/7 |
+| Modal signed player damage, per fight | 2/7 | 2/7 |
+| Three-way Brier score, per fight | 0.565 | 0.532 |
+| Signed damage CRPS, per fight | 6.079 | 5.759 |
+| Three-way Brier score, equal game weights | 0.548 | 0.528 |
+| First 10 s HP error, percentage points, equal game weights | 8.44 | 8.53 |
+| First 10 s mana error, percentage points, equal game weights | 14.95 | 14.19 |
+
+Lower error scores are better. The two 4-1 forecasts still gave the wrong winner. In G4 the bar assigned to left cell 2 was already at 84% on the registered first frame, after reading full 0.1 seconds earlier. The time origin and bar association deserve review. This sample cannot establish an improvement in new games.
+
+### Equipment sensitivity after review
+
+Five pre-combat reads for each of 21 selected item slots across the two 4-1 rounds yielded 16 accepted IDs with the existing threshold. Locations were selected manually. This count says nothing about unexamined slots or automatic unit identification. On G2, the edge and cap passed. The leading Sterak candidate scored 0.816 with a 0.047 gap to the runner-up, short of the 0.06 requirement. The Hand candidate also fell short. Neither score is a probability.
+
+Using the same seeds, we tested these alternatives in the season model. All changes below were evaluated **after** seeing the outcome. No change enters the comparison above.
+
+| G2 4-1 opening change relative to the provisional input | Left win frequency |
+| --- | ---: |
+| No additions | 99.4% |
+| Edge of Night only, right cell 0 | 82.0% |
+| Sterak only, right cell 0 | 54.0% |
+| Both items on right cell 0 | 3.9% |
+| Both, plus Deathcap on right cell 22 and Ionic emblem on left cell 21 | 11.1% |
+| Same four additions using radiant Sterak | 0.0% |
+| Same four additions using ordinary Sterak and replacing key 52 with 25 on left cell 14 | 2.6% |
+
+For G4 4-1 the ordinary Stoneplate assumption on both sides yielded 90.1% for the left player. Assuming only the right copy was radiant gave 10.1%. The five-frame reader ranked the ordinary copy first on both sides, with insufficient separation from the radiant version. The observed winner cannot resolve this ambiguity. Keep both variants in the uncertainty analysis.
+
 ### Conditional player damage
 
 We separately read visible survivors and the two scoreboard readings. The question is how often the stage baseline plus the observed survivor count agrees with the recorded HP loss. One lethal 5-1 was excluded from this check because an elimination display can be clipped. Its explicit damage popup was still usable in the separate forecast review.

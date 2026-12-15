@@ -6,11 +6,10 @@ from random import Random
 from statistics import mean, median
 
 from . import outcomes as metrics
-from .arena import DIST
 from .augments import Selections, recorded_augments
-from .baseline import CLIENT, DEFAULT_MODEL, check_sources, target_fields
+from .baseline import CLIENT, CURRENT_PROFILES, DEFAULT_MODEL, SEASON, check_sources, target_fields
 from .bonuses import HEART
-from .duel import HZ, INSTRUMENT_GROUP, MIX_GROUP, Encounter, Event, Impact, Opening, duel
+from .duel import HZ, MIX_GROUP, Encounter, Event, Impact, Opening, duel
 from .estimates import EXTRA_KEYS
 from .formation import CELLS, Piece
 from .gear import HEALTH_BIAS_KEY, ITEMS, UPGRADES, VOW_ITEMS, Equip, check_horn
@@ -23,10 +22,13 @@ from .reference import score_settlements
 from .refined import duel_v2
 from .robustness import neighbors, summarize
 from .rules import COST, FULL_MATCH, MATCH_ROUNDS, ROLES, ROLES_V2, ROLES_V3, damage_schedule
+from .season import duel_season, instrument_effects
+from .season_rules import RecordedSeason, recorded_season
 from .skirmish import TICKS_PER_SECOND, Skirmish, Trial, skirmish
 
 MODELS = {
     DEFAULT_MODEL: (duel_client, HZ, CLIENT),
+    "season": (duel_season, HZ, SEASON),
     "control": (skirmish, TICKS_PER_SECOND, FULL_MATCH),
     "roles": (duel, HZ, ROLES),
     "roles-v2": (duel_v2, HZ, ROLES_V2),
@@ -70,21 +72,7 @@ def _instruments(lineup: dict, side: str, pieces: tuple[Piece, ...], offset: int
         raise TypeError("expected instrument cells")
     if not cells:
         return []
-    count = group_counts(pieces)[INSTRUMENT_GROUP]
-    limit = 2 if count >= 5 else 1 if count >= 3 else 0
-    occupied = {p.cell for p in pieces}
-    if (
-        len(cells) > limit
-        or any(type(c) is not int or c not in range(CELLS) or c in occupied for c in cells)
-        or len(set(cells)) != len(cells)
-    ):
-        raise ValueError("invalid instrument placement or insufficient active members")
-    # Both deployments use their own orientation. A unit in overlapping auras benefits once.
-    return [
-        Equip(0, i, "instrument")
-        for i, p in enumerate(pieces, offset)
-        if any(DIST[CELLS + c][CELLS + p.cell] == 1 for c in cells)
-    ]
+    return list(instrument_effects(pieces, cells, offset))
 
 
 def _board_effects(lineup: dict, side: str, pieces: tuple[Piece, ...], offset: int) -> list[Equip]:
@@ -138,7 +126,7 @@ def _loadout(lineup: dict, left: tuple[Piece, ...], right: tuple[Piece, ...]) ->
             raise ValueError("invalid measured equipment tag")
         if item in ("thief", "crownguard") and t:
             raise ValueError("opening item requires deployment-time evidence")
-        if item in ("rageblade", "swiftstriker") and t:
+        if item in ("rageblade", "swiftstriker", "ionic_emblem") and t:
             raise ValueError("stacking item and emblem require deployment-time gear")
         if item == "rageblade" and cell in lineup.get(side + "_speed", ()):
             raise ValueError("do not count a speed proxy and rageblade on the same unit")
@@ -163,6 +151,11 @@ def _loadout(lineup: dict, left: tuple[Piece, ...], right: tuple[Piece, ...]) ->
             gear.remove(part)
         if len(gear) >= 3 or (item in gear and item not in VOW_ITEMS and item != "stoneplate"):
             raise ValueError("unsupported duplicate or excess equipment")
+        base = item.removeprefix("radiant_")
+        if base in ("hand", "sterak", "edge_of_night") and any(
+            k.removeprefix("radiant_") == base for k in gear
+        ):
+            raise ValueError("unsupported combination of ordinary and radiant variants")
         if item in VOW_ITEMS and any(k in VOW_ITEMS and k != item for k in gear):
             raise ValueError("use a consistent Vow variant on a holder")
         gear.append(item)
@@ -188,6 +181,7 @@ def _predict(
     timings: bool,
     samples: list[metrics.Sample] | None,
     perks: Selections = ((), ()),
+    recorded: RecordedSeason | None = None,
     initial: list[Opening] | None = None,
     trace: Callable[[Skirmish, tuple[tuple[int, ...], ...]], None] | None = None,
     example: list[Impact] | None = None,
@@ -201,11 +195,13 @@ def _predict(
     dealt = [0] * len(left)
     run, hz, profile = MODELS[model]
     four_star = sorted({p.key for p in (*left, *right) if p.stars == 4})
-    if four_star and model != DEFAULT_MODEL:
+    if four_star and profile not in CURRENT_PROFILES:
         raise ValueError("four-star openings require the current client model")
     options = {"equipment": gear} if model != "control" else {}
+    if recorded is not None:
+        options["recorded"] = recorded
     if any(perks):
-        if model != DEFAULT_MODEL:
+        if profile not in CURRENT_PROFILES:
             raise ValueError("recorded augments require a client model")
         options["perks"] = perks
     if engine is not None:
@@ -283,7 +279,7 @@ def _predict(
         missing = {
             p.key for p in (*left, *right) if p.key not in EFFECTS and p.key not in CUSTOM_KEYS
         }
-        if model in ("roles-v2", "roles-v3", DEFAULT_MODEL):
+        if model in ("roles-v2", "roles-v3", DEFAULT_MODEL, "season"):
             report["projection_keys"] = sorted(missing & EXTRA_KEYS)
             missing -= EXTRA_KEYS
         report["role_fallback_keys"] = sorted(missing)
@@ -391,7 +387,7 @@ def probe(
         raise ValueError("unknown combat model")
     engine = select_study(model, combat_study)
     profile = MODELS[model][2]
-    if profile == CLIENT and isinstance(reference, list):
+    if profile in CURRENT_PROFILES and isinstance(reference, list):
         check_sources(reference)
     if (equipment or timings) and model == "control":
         raise ValueError("equipment and event timings require a roles model")
@@ -439,6 +435,7 @@ def probe(
                 model=model,
                 gear=gear if equipment else (),
                 perks=recorded_augments(row),
+                recorded=recorded_season(row, model),
                 timings=timings,
                 samples=samples,
                 initial=initial,

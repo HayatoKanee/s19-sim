@@ -2,7 +2,7 @@
 
 from typing import NamedTuple
 
-from .baseline import CLIENT, CLIENT_V3, DEFAULT_MODEL
+from .baseline import CLIENT, CLIENT_V3, CURRENT_PROFILES, DEFAULT_MODEL, SEASON
 
 PROFILE = "s19.1-economy-v1"
 TACTICAL = "s19.1-tactical-v1"
@@ -17,12 +17,13 @@ ROLES_V2 = "s19.1-roles-v2"
 ROLES_CHEAP_V2 = "s19.1b-roles-cheaper-v2"
 ROLES_V3 = "s19.1-roles-v3"
 ROLES_CHEAP_V3 = "s19.1b-roles-cheaper-v3"
-ORDERED_PROFILES = (ROLES_V3, ROLES_CHEAP_V3, CLIENT_V3, CLIENT)
+ORDERED_PROFILES = (ROLES_V3, ROLES_CHEAP_V3, CLIENT_V3, *CURRENT_PROFILES)
 REFINED_PROFILES = (ROLES_V2, ROLES_CHEAP_V2, *ORDERED_PROFILES)
 ROLE_PROFILES = (ROLES, ROLES_CHEAP, *REFINED_PROFILES)
 MATCH_PROFILES = (FULL_MATCH, CHEAP_LEVELS, FULL_MATCH_V1, CHEAP_LEVELS_V1, *ROLE_PROFILES)
 PROFILES = {
     DEFAULT_MODEL: CLIENT,
+    "season": SEASON,
     "client-v3": CLIENT_V3,
     "economy": PROFILE,
     "tactical": TACTICAL,
@@ -104,7 +105,7 @@ LEGACY_GATED = GATED | {26, 28, 40, 46}
 
 
 def gated_for(profile: str) -> frozenset[int]:
-    return GATED if profile == CLIENT else LEGACY_GATED
+    return GATED if profile in CURRENT_PROFILES else LEGACY_GATED
 
 
 BY_TIER = tuple(tuple(i for i, t in enumerate(TIER) if t == n) for n in range(1, 6))

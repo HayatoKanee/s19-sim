@@ -6,7 +6,7 @@ from collections import defaultdict
 from statistics import mean, median
 
 from ..calibration import MIN_CONFIDENCE, STEP_MS
-from .freeze import STUDIES, verify
+from .freeze import COMPARISONS, verify
 from .sources import read, require, sha
 
 METERS = ("hp", "mana")
@@ -30,7 +30,7 @@ def _medians(traces):
 def curves(predicted, timeline, cells, offsets):
     """Compare identical samples for every shift and both studies, never filling gaps."""
     require(
-        0 in offsets and set(predicted) == set(STUDIES),
+        0 in offsets and any(set(predicted) == set(pair) for pair in COMPARISONS.values()),
         "Expected both studies and unshifted baseline",
     )
     errors = defaultdict(list)
@@ -136,7 +136,7 @@ def timing_check(folder, seal, measured, approved):
         keys = [(side, cell) for side in ("left", "right") for _, _, cell in opening[side]]
         cells = {k: j for j, k in enumerate(keys)}
         predicted = {}
-        for study in STUDIES:
+        for study in spec["studies"]:
             with gzip.open(folder / f"{case_id}-{study}.json.gz", "rt", encoding="utf8") as f:
                 archived = json.load(f)
             require(
@@ -155,7 +155,9 @@ def timing_check(folder, seal, measured, approved):
                 }
             )
     for ex in experiments:
-        ex["tests"] = {study: leave_out(ex["cases"], study, ex["offsets_ms"]) for study in STUDIES}
+        ex["tests"] = {
+            study: leave_out(ex["cases"], study, ex["offsets_ms"]) for study in spec["studies"]
+        }
     return {
         "status": "post-hoc",
         "seal": seal,

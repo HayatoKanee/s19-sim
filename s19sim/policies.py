@@ -6,7 +6,7 @@ from random import Random
 from .arena import BACK, FRONT
 from .combat import rating
 from .formation import COLUMNS, GUARD, PARTS, RECIPES, VITALITY
-from .player import END, INDEX, ROLL, TACTICAL_INDEX, XP_BUY, Action, Observation, Unit
+from .player import COLLECT, END, INDEX, ROLL, TACTICAL_INDEX, XP_BUY, Action, Observation, Unit
 from .rules import COST
 
 Policy = Callable[[Observation], int]
@@ -49,6 +49,8 @@ def baseline(obs: Observation) -> int:
             offers.append((pairs, rating(unit), action))
     if offers:
         return max(offers)[2]
+    if COLLECT in obs.legal and obs.gold - obs.season.offer >= reserve:
+        return COLLECT
     if XP_BUY in obs.legal and obs.gold >= reserve + 4:
         return XP_BUY
     if ROLL in obs.legal and obs.gold >= reserve + 2 and len(obs.bench) < 8:

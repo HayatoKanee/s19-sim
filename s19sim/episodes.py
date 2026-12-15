@@ -1,6 +1,7 @@
 """Record per-seat pre-action samples and verify them by deterministic replay."""
 
 import json
+from collections import Counter
 from collections.abc import Callable, Sequence
 from typing import NamedTuple, TextIO
 
@@ -34,6 +35,10 @@ def _row(obs: Observation, action: int) -> dict:
         del row["progress"]
     else:
         row["progress"] = obs.progress._asdict()
+    if obs.season is None:
+        del row["season"]
+    else:
+        row["season"] = obs.season._asdict()
     if obs.bag is None:
         del row["bag"]
     return {"observation": row, "action": action}
@@ -70,6 +75,7 @@ def play(
     check: bool = False,
     profile: str = PROFILE,
     compact: bool = False,
+    unlock_counts: Counter[int] | None = None,
 ) -> Result:
     if len(policies) != SEATS:
         raise ValueError("expected eight policies")
@@ -93,6 +99,9 @@ def play(
         if trace is not None:
             print(_pack(_turn(samples, fights, game)), file=trace)
     result = _result(game, decisions, capped)
+    if unlock_counts is not None:
+        # Only completed episodes contribute. Each seat can unlock a key once.
+        unlock_counts.update(key for p in game.players for key in p.unlocked)
     if trace is not None:
         print(_pack(result._asdict()), file=trace)
     return result

@@ -9,7 +9,7 @@ from typing import NamedTuple
 from ..calibration import _mode, _readings, _summarize
 from ..outcomes import Sample, assess, distribution
 from ..probe import _board
-from .freeze import STUDIES, verify
+from .freeze import COMPARISONS, STUDIES, verify
 from .sources import read, require, save, sha, utc
 
 
@@ -104,7 +104,9 @@ def paired(studies, trace_count):
     """Use exactly the same surviving timestamp set for both mean absolute errors."""
     errors = {}
     submitted = {}
-    for name in STUDIES:
+    names = next((pair for pair in COMPARISONS.values() if set(pair) == set(studies)), None)
+    require(names is not None, "Unknown study pair")
+    for name in names:
         errors[name] = {}
         submitted[name] = Counter()
         for p in studies[name]["series"]:
@@ -129,13 +131,13 @@ def paired(studies, trace_count):
         meter: {
             "all": summarize(meter, None),
             "first_10s": summarize(meter, 10000),
-            "eligible": submitted[STUDIES[0]][meter],
+            "eligible": submitted[names[0]][meter],
         }
         for meter in ("hp", "mana")
     }
 
 
-def aggregate(rows):
+def aggregate(rows, names=STUDIES):
     """First average within each game, then weight games equally."""
     summary = {"games": len({r["game"] for r in rows}), "cases": len(rows)}
     for metric in (
@@ -151,7 +153,7 @@ def aggregate(rows):
         "mana_10s",
     ):
         values = {}
-        for study in STUDIES:
+        for study in names:
             games = defaultdict(list)
             for case in rows:
                 if metric.startswith(("hp", "mana")):
@@ -169,7 +171,7 @@ def aggregate(rows):
     return summary
 
 
-def by_stage(rows, excluded):
+def by_stage(rows, excluded, names=STUDIES):
     """Keep unscorable and unlabelled rounds visible, including wholly missing stages."""
     stages = sorted({r["round"].split("-")[0] for r in (*rows, *excluded)})
     result = {}
@@ -177,7 +179,7 @@ def by_stage(rows, excluded):
         cases = [r for r in rows if r["round"].startswith(stage + "-")]
         omitted = [r for r in excluded if r["round"].startswith(stage + "-")]
         result[stage] = {
-            **aggregate(cases),
+            **aggregate(cases, names),
             "registered": len(cases) + len(omitted),
             "excluded": len(omitted),
             "without_known_limitations": sum(not r["limitations"] for r in cases),
@@ -187,7 +189,7 @@ def by_stage(rows, excluded):
 
 def score(folder, seal, measured, review, dest):
     spec = verify(folder, seal)
-    require(spec["studies"] == list(STUDIES), "Unexpected comparison studies")
+    names = spec["studies"]
     annotations = read(review)
     require(
         annotations["seal"] == seal and annotations["measurements"] == sha(measured),
@@ -218,7 +220,7 @@ def score(folder, seal, measured, review, dest):
         )
         timeline = [v for v in m["timeline"] if v["ms"] <= cutoff]
         models = {}
-        for study in STUDIES:
+        for study in names:
             path = folder / f"{i}-{study}.json.gz"
             with gzip.open(path, mode="rt", encoding="utf-8") as f:
                 raw = json.load(f)
@@ -255,10 +257,11 @@ def score(folder, seal, measured, review, dest):
         "measured": sha(measured),
         "review": sha(review),
         "scored": utc(),
-        "scores": aggregate(rows),
-        "by_stage": by_stage(rows, spec["plan"]["excluded"]),
-        "without_pbe_hashtag": aggregate([r for r in rows if not r["pbe_hashtag"]]),
-        "no_known_limitations": aggregate([r for r in rows if not r["limitations"]]),
+        "scores": aggregate(rows, names),
+        "studies": names,
+        "by_stage": by_stage(rows, spec["plan"]["excluded"], names),
+        "without_pbe_hashtag": aggregate([r for r in rows if not r["pbe_hashtag"]], names),
+        "no_known_limitations": aggregate([r for r in rows if not r["limitations"]], names),
         "seeds": spec["seeds"],
         "trace_seeds": spec["trace_seeds"],
         "excluded": spec["plan"]["excluded"],

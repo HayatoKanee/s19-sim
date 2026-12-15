@@ -4,9 +4,9 @@ import json
 from importlib.resources import files
 from pathlib import Path
 
-from .baseline import CLIENT, DEFAULT_MODEL, check_sources, target_fields
+from .baseline import DEFAULT_MODEL, check_sources, target_fields
 from .odds import matchup_odds
-from .probe import probe
+from .probe import MODELS, probe
 from .rules import damage_schedule
 
 
@@ -46,7 +46,7 @@ def _openings(source: list | dict) -> list[dict]:
     return result
 
 
-def _scenarios(row: dict, default: dict, seeds: int, side: str) -> dict:
+def _scenarios(row: dict, default: dict, seeds: int, side: str, model: str) -> dict:
     """Assess explicit alternatives with shared seeds. Never assign them probability mass."""
     alternatives = row["scenarios"]
     allowed = {
@@ -57,6 +57,9 @@ def _scenarios(row: dict, default: dict, seeds: int, side: str) -> dict:
         "right_augments",
         "left_instruments",
         "right_instruments",
+        "collab",
+        "left_band",
+        "right_band",
     }
     if not isinstance(alternatives, list) or not alternatives:
         raise ValueError("provide named scenarios with pre-combat changes")
@@ -78,7 +81,7 @@ def _scenarios(row: dict, default: dict, seeds: int, side: str) -> dict:
             raise ValueError("scenarios require deployment-time gear")
         board = {k: v for k, v in row.items() if k != "scenarios"}
         board.update(changes)
-        other = probe([board], seeds, model=DEFAULT_MODEL, opening_only=True, side=side)["cases"][0]
+        other = probe([board], seeds, model=model, opening_only=True, side=side)["cases"][0]
         results.append({"name": name.strip(), **other["odds"]})
     models = [default, *results]
 
@@ -105,14 +108,19 @@ def _scenarios(row: dict, default: dict, seeds: int, side: str) -> dict:
     }
 
 
-def forecast(source: list | dict, seeds: int = 1000, *, side: str = "left") -> dict:
+def forecast(
+    source: list | dict, seeds: int = 1000, *, side: str = "left", model: str = DEFAULT_MODEL
+) -> dict:
+    if model not in (DEFAULT_MODEL, "season"):
+        raise ValueError("expected client or season")
+    profile = MODELS[model][2]
     rows = _openings(source)
-    data = probe(rows, seeds, model=DEFAULT_MODEL, opening_only=True, side=side)
+    data = probe(rows, seeds, model=model, opening_only=True, side=side)
     cases = []
     for row, case in zip(rows, data["cases"], strict=True):
         stage = int(row["round"].split("-")[0])
         opposite = "right" if side == "left" else "left"
-        rival = matchup_odds(case["signed_counts"], damage_schedule(CLIENT)[stage], side=opposite)
+        rival = matchup_odds(case["signed_counts"], damage_schedule(profile)[stage], side=opposite)
         cases.append(
             {
                 **{k: case[k] for k in ("id", "round", "seconds_mean") if k in case},
@@ -128,10 +136,10 @@ def forecast(source: list | dict, seeds: int = 1000, *, side: str = "left") -> d
             }
         )
         if "scenarios" in row:
-            cases[-1]["scenarios"] = _scenarios(row, case["odds"], seeds, side)
+            cases[-1]["scenarios"] = _scenarios(row, case["odds"], seeds, side, model)
     return {
-        "profile": CLIENT,
-        **target_fields(CLIENT),
+        "profile": profile,
+        **target_fields(profile),
         "opening_only": True,
         "scope": "Model frequencies. win_mc95 covers seed variation only.",
         "cases": cases,

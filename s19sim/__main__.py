@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from collections import Counter
 from contextlib import nullcontext
 from pathlib import Path
 
@@ -16,7 +17,7 @@ from .probe import MODELS, probe
 from .reference import compare, read_reference
 from .report import build_report, export_view
 from .rulecheck import ENGINES, audit_rules
-from .rules import GATED, PROFILES, SEATS
+from .rules import GATED, PROFILES, SEATS, gated_for
 
 
 def main() -> None:
@@ -36,6 +37,11 @@ def main() -> None:
     rules.add_argument("--check", action="store_true", help="exit unsuccessfully on a mismatch")
     run = commands.add_parser("run", help="simulate consecutive seeds")
     run.add_argument("--games", type=int, default=1)
+    run.add_argument(
+        "--unlock-stats",
+        action="store_true",
+        help="count distinct seats unlocking each gated key across completed games",
+    )
     run.add_argument("--seed", type=int, default=19)
     run.add_argument(
         "--profile", choices=tuple(PROFILES), default=DEFAULT_MODEL, help="defaults to %(default)s"
@@ -97,6 +103,7 @@ def main() -> None:
         "odds", help="estimate win, loss, draw and expected HP from openings"
     )
     odds.add_argument("reference", type=Path, help="JSON lineup array or an openings document")
+    odds.add_argument("--model", choices=(DEFAULT_MODEL, "season"), default=DEFAULT_MODEL)
     odds.add_argument("--seeds", type=int, default=1000)
     odds.add_argument("--out", type=Path, help="export a new standalone HTML odds report")
     for command in (match, odds):
@@ -187,7 +194,7 @@ def main() -> None:
             )
         elif args.command == "odds":
             source = json.loads(args.reference.read_text(encoding="utf-8-sig"))
-            result = forecast(source, args.seeds, side=args.side)
+            result = forecast(source, args.seeds, side=args.side, model=args.model)
             if args.out:
                 export_forecast(result, args.out)
                 print(args.out.resolve())
@@ -238,6 +245,7 @@ def main() -> None:
             names = [args.policy] + [rivals] * (SEATS - 1)
             decisions = capped = 0
             ranks = []
+            unlocked = Counter() if args.unlock_stats else None
             with args.trace.open("x", encoding="utf-8") if args.trace else nullcontext() as f:
                 for seed in range(args.seed, args.seed + args.games):
                     agents = [make_policy(name, seed, seat) for seat, name in enumerate(names)]
@@ -248,10 +256,21 @@ def main() -> None:
                         trace=f,
                         profile=PROFILES[args.profile],
                         compact=args.compact,
+                        unlock_counts=unlocked,
                     )
                     decisions += result.decisions
                     capped += result.capped
                     ranks.append(result.placements[0])
+            details = {}
+            if unlocked is not None:
+                keys = sorted(gated_for(PROFILES[args.profile]))
+                details["unlocks"] = {
+                    "seats": args.games * SEATS,
+                    "seen": len(unlocked),
+                    "gated": len(keys),
+                    "seats_per_key": {k: unlocked[k] for k in keys},
+                    "unseen": [k for k in keys if k not in unlocked],
+                }
             print(
                 json.dumps(
                     {
@@ -259,6 +278,7 @@ def main() -> None:
                         **target_fields(PROFILES[args.profile]),
                         "seed": args.seed,
                         "games": args.games,
+                        **details,
                         "policy": args.policy,
                         "opponents": rivals,
                         "decisions": decisions,

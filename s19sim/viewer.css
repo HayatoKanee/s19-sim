@@ -920,6 +920,13 @@ footer {
 }
 #choices .picked { border-color: var(--accent); background: var(--tint); color: var(--accent) }
 #perks { margin-top: 12px; font-size: 12px }
+#season { border-block: 1px solid var(--line); margin-top: 12px; font-size: 13px }
+#season summary { padding-block: 9px; color: var(--accent); cursor: pointer; overflow-wrap: anywhere }
+#seasonData { padding: 0 2px 12px }
+#seasonData p { color: var(--sub); margin-bottom: 8px; overflow-wrap: anywhere }
+#seasonData > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(156px,100%),1fr)); gap: 6px 16px }
+#seasonData label { display: grid; gap: 2px; color: var(--sub); font-size: 12px }
+#seasonData progress { width: 100%; height: 6px; accent-color: var(--good) }
 #standings button { display: grid; gap: 4px; flex: 1 1 110px; background: var(--surface) }
 #standings span { font-size: 12px; color: var(--sub) }
 #standings button:first-child strong { color: var(--accent) }

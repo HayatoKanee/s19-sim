@@ -2,7 +2,7 @@
 
 from random import Random
 
-from .augments import LEGACY
+from .augments import COMBAT, LEGACY
 from .formation import PARTS, Piece
 from .market import Market
 from .player import ACTIONS, DRAFT, END, UPGRADE, Offer, Phase, Player
@@ -14,7 +14,8 @@ STARTERS = tuple(k for k in BY_TIER[0] if k in OPEN)
 
 
 class Match:
-    def __init__(self, seed: int):
+    def __init__(self, seed: int, *, season: bool = False):
+        self.pool = ("grant", "study", "savings", *COMBAT) if season else PERKS
         self._draft = Random(f"{seed}/shared-draft")
         self._encounters = Random(f"{seed}/encounters")
         self._choices = [Random(f"{seed}/choice/{i}") for i in range(SEATS)]
@@ -54,7 +55,7 @@ class Match:
             )
         if rnd in AUGMENTS:
             for p in live:
-                available = [k for k in PERKS if k not in self.perks[p.seat]]
+                available = [k for k in self.pool if k not in self.perks[p.seat]]
                 self.upgrades[p.seat] = tuple(self._choices[p.seat].sample(available, 3))
 
     def phase(self, rnd: Round, seat: int) -> Phase:
@@ -106,5 +107,5 @@ class Match:
         chosen = self.perks[p.seat]
         if len(chosen) != sum(r <= rnd for r in AUGMENTS) - bool(self.upgrades[p.seat]):
             raise AssertionError("incorrect upgrade count")
-        if len(set(chosen)) != len(chosen) or not set(chosen) <= set(PERKS):
+        if len(set(chosen)) != len(chosen) or not set(chosen) <= set(self.pool):
             raise AssertionError("invalid upgrade")

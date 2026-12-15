@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
-from .baseline import CLIENT
+from .baseline import CLIENT, CURRENT_PROFILES, SEASON
 from .formation import COLUMNS, GUARD, Piece
 from .parameters import ROLE_BY_KEY, Role
 
@@ -90,12 +90,14 @@ def item_unlocks(board: Iterable[Piece], level: int) -> Iterable[int]:
                 yield 56
 
 
-def board_unlocks(board: Iterable[Token], level: int, *, profile: str = CLIENT) -> Iterable[int]:
+def board_unlocks(
+    board: Iterable[Token], level: int, *, profile: str = CLIENT, collab: tuple[int, ...] = ()
+) -> Iterable[int]:
     board = tuple(board)
     stars = {}
     for unit in board:
         stars[unit.key] = max(unit.stars, stars.get(unit.key, 0))
-    quests = QUESTS if profile == CLIENT else _LEGACY_QUESTS
+    quests = QUESTS if profile in CURRENT_PROFILES else _LEGACY_QUESTS
     for reward, minimum, target, weighted, groups in quests:
         if level < minimum:
             continue
@@ -103,7 +105,7 @@ def board_unlocks(board: Iterable[Token], level: int, *, profile: str = CLIENT) 
         total = sum(stars[k] for k in eligible) if weighted else len(eligible)
         if total >= target:
             yield reward
-    if profile != CLIENT:
+    if profile not in CURRENT_PROFILES:
         if level >= 7 and sum(len(stars.keys() & GROUPS[i]) >= 2 for i in (1, 8, 14)) >= 2:
             yield 40
         return
@@ -117,5 +119,8 @@ def board_unlocks(board: Iterable[Token], level: int, *, profile: str = CLIENT) 
     if level >= 9:
         totals = list(group_counts(board))
         totals[10] = sum(stars[k] for k in stars.keys() & GROUPS[10])
-        if sum(n >= t for n, t in zip(totals, _BREAKPOINTS, strict=True)) >= 9:
+        active = sum(n >= t for n, t in zip(totals, _BREAKPOINTS, strict=True))
+        if profile == SEASON and collab and len(stars.keys() & {*collab, 93}) >= 3:
+            active += 1
+        if active >= 9:
             yield 92

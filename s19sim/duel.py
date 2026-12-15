@@ -19,6 +19,7 @@ from .gear import (
     check_horn,
 )
 from .groups import GROUPS, group_counts
+from .item_effects import REACTIVE, Reactions, in_aura
 from .parameters import ROLE_BY_KEY, Effect, Role, effect
 from .quests import Contribution
 from .rules import PVP_DAMAGE
@@ -129,6 +130,7 @@ class Unit(Actor):
     gunblade: bool = False
     hand: bool = False
     hand_bonus: int = 0
+    radiant_hand: bool = False
     archangel_next: int = 0
     quicksilver_next: int = 0
     unstoppable_until: int = 0
@@ -139,6 +141,11 @@ class Unit(Actor):
     sunder_until: int = 0
     void_staff: bool = False
     augment_signature: tuple[str, ...] = ()
+    boost_percent: int = 100
+    bonus_true_pct: int = 0
+    instrument_mana: int = 5
+    reactions: Reactions | None = None
+    ionic_emblem: bool = False
 
     @property
     def stats(self) -> Stats:
@@ -222,13 +229,15 @@ class Unit(Actor):
         self.shield += amount
 
     def sync_hand(self) -> None:
-        gain = 18 if self.hp * 2 > self.maximum else 0
+        gain = (35 if self.radiant_hand else 18) if self.hp * 2 > self.maximum else 0
         self.potency += gain - self.hand_bonus
         self.damage_bonus += gain - self.hand_bonus
         self.hand_bonus = gain
 
     def protect(self, amount: int, now: int) -> None:
         reserved = self.reserved_shield + self.temporary_shield
+        if self.reactions:
+            reserved += self.reactions.decay_remaining
         self.shield = max(self.shield, self.received(amount) + reserved)
         self.expires = now + 4 * HZ
 
@@ -297,8 +306,8 @@ class Unit(Actor):
         self.tempo += round(self.stats.speed * speed / 100)
         if now == 0 and grant_start and bonus.start:
             self.gain(bonus.start * 100, now)
-        if item == "stoneplate":
-            self.scaling_armor += 1
+        if item in ("stoneplate", "radiant_stoneplate"):
+            self.scaling_armor += 2 if item == "radiant_stoneplate" else 1
         elif item == "crownguard":
             self.crown = True
         elif item == "dragon_claw":
@@ -307,9 +316,10 @@ class Unit(Actor):
         elif item == "gunblade":
             self.gunblade = True
             self.omnivamp += 15
-        elif item == "hand":
+        elif item in ("hand", "radiant_hand"):
             self.hand = True
-            self.omnivamp += 12
+            self.radiant_hand = item == "radiant_hand"
+            self.omnivamp += 25 if self.radiant_hand else 12
             self.sync_hand()
         elif item == "titan":
             self.titan = 0
@@ -359,6 +369,12 @@ class Unit(Actor):
             self.last_whisper = True
         elif item == "void_staff":
             self.void_staff = True
+        elif item == "ionic_emblem":
+            self.ionic_emblem = True
+        elif item in REACTIVE:
+            if self.reactions is None:
+                self.reactions = Reactions()
+            self.reactions.install(self, item, now, HZ)
 
 
 class Opening(NamedTuple):
@@ -492,6 +508,9 @@ class Packet(NamedTuple):
     launched: int = -1
     trigger: str = "effect"
     grants_mana: bool = True
+    critical_hit: bool = False
+    basic: bool = False
+    penetration: int = 0
 
 
 class Impact(NamedTuple):
@@ -558,6 +577,7 @@ class Encounter:
     pulse_mana = True
     group_emergency_mana = False
     count_contributions = False
+    track_impacts = False
 
     @staticmethod
     def fighter_percent(stage: int) -> int | None:
@@ -596,6 +616,7 @@ class Encounter:
         self.pending: dict[int, list[Packet]] = {}
         self.equipment: dict[int, list[Equip]] = {}
         self.now = 0
+        self.has_auras = False
         self._deploying = True
         for e in equipment:
             if e.item not in BOARD_EFFECTS and e.item not in ITEMS:
@@ -617,7 +638,11 @@ class Encounter:
         if not u.hp:
             return
         u.equip(e.item, self.now, e.gold, grant_start=not self._deploying)
-        if e.item in ("health_mix", "dragon_claw") or (e.item in ITEMS and ITEMS[e.item].hp):
+        if e.item in ("evenshroud", "ionic_spark"):
+            self.has_auras = True
+        if e.item in ("health_mix", "dragon_claw", "bramble") or (
+            e.item in ITEMS and ITEMS[e.item].hp
+        ):
             allies = [self.units[j] for j in self.sides[self.side(e.index)]]
             count = len({a.key for a in allies if a.emblem_ready or a.key in GROUPS[HEALTH_GROUP]})
             for ally in allies:
@@ -652,8 +677,9 @@ class Encounter:
         return None
 
     def queue(self, hit: Packet, delay: int = 0) -> None:
-        if self.damage_log is not None:
-            hit = hit._replace(launched=self.now, trigger="burn" if hit.burn else self.trigger)
+        if self.track_impacts or self.damage_log is not None:
+            trigger = self.trigger if hit.trigger == "effect" else hit.trigger
+            hit = hit._replace(launched=self.now, trigger="burn" if hit.burn else trigger)
         self.pending.setdefault(self.now + delay, []).append(hit)
 
     def attack_packet(self, i: int, raw: int) -> Packet:
@@ -693,14 +719,14 @@ class Encounter:
         if u.nashor and u.key != 1:
             self.attack_mana(i, 400 if critical else 200)
         if critical:
-            packet = packet._replace(raw=packet.raw * u.crit_damage // 100)
+            packet = packet._replace(raw=packet.raw * u.crit_damage // 100, critical_hit=True)
             if u.flail:
                 u.stacks = min(u.stacks + 1, 4)
                 u.stack_expiry = self.now + 5 * HZ
-        self.strike(packet)
+        self.strike(packet._replace(basic=True))
         if u.boost_end >= self.now and u.key == 19:
             bonus = (60, 80, 100)[u.tier] * u.potency // 100 + u.maximum * 6 // 100
-            self.queue(Packet(i, u.target, bonus, True))
+            self.queue(Packet(i, u.target, bonus * u.boost_percent // 100, True))
         if u.orbs:
             self.queue(Packet(i, u.target, u.orbs * (17, 26, 40)[u.tier], False))
         if u.emblem_ready and self.now >= u.emblem_ready:
@@ -758,6 +784,9 @@ class Encounter:
         u = self.units[i]
         if self.events is not None:
             self.events.append(Event(self.now, i, "cast", primary))
+        if self.has_auras and u.mana:
+            for j in in_aura(self, i, "ionic_spark"):
+                self.queue(Packet(j, i, min(u.mana, u.cap) * 150 // 100, True, trigger="item"))
         u.casts += 1
         u.mana = u.fraction = 0
         u.lock = self.now + HZ
@@ -887,7 +916,7 @@ class Encounter:
                 patient.restore(actual // 5, self.now)
         drain = hit.lifesteal + u.omnivamp
         if u.hand and 2 * u.hp < u.maximum:
-            drain += 12
+            drain += 25 if u.radiant_hand else 12
         if u.missing_vamp:
             drain += u.missing_vamp * (2 * u.maximum - u.hp) // u.maximum
         if drain and u.hp:
@@ -905,6 +934,15 @@ class Encounter:
     def damage_points(self, target: int, numerator: int, denominator: int) -> int:
         return numerator // denominator
 
+    def cleanse(self, index: int) -> None:
+        u = self.units[index]
+        u.stun = u.slowed_until = u.shred_until = u.sunder_until = u.weakened_until = 0
+        u.burn_end = u.burn_next = 0
+        u.burn_source = -1
+
+    def on_impact(self, hit: Packet, actual: int, blocked: int) -> None:
+        """Optional state transition on a resolved packet, after retargeting."""
+
     def resolve(self, hit: Packet) -> None:
         u, v = self.units[hit.source], self.units[hit.target]
         if not v.hp or v.recovery_until > self.now:
@@ -921,14 +959,20 @@ class Encounter:
             resistance += 10 * v.scaling_armor * self.attackers(hit.target)
         if u.last_whisper and not hit.burn:
             v.sunder_until = self.now + 3 * HZ
-        if not hit.magic and self.now < v.sunder_until:
+        if not hit.magic and (
+            self.now < v.sunder_until or self.has_auras and in_aura(self, hit.target, "evenshroud")
+        ):
             resistance = resistance * 70 // 100
         if u.void_staff and not hit.burn:
             v.shred_until = self.now + 5 * HZ
         if hit.shred:
             v.shred_until = max(v.shred_until, self.now + 4 * HZ)
-        if hit.magic and self.now < v.shred_until:
+        if hit.magic and (
+            self.now < v.shred_until or self.has_auras and in_aura(self, hit.target, "ionic_spark")
+        ):
             resistance = resistance * 70 // 100
+        if hit.penetration:
+            resistance = resistance * (100 - hit.penetration) // 100
         amp = u.amp + 5 * u.stacks - 10 * (self.now < u.weakened_until)
         if u.giant_slayer and v.role == Role.TANK:
             amp += 15
@@ -937,6 +981,8 @@ class Encounter:
         reduction = v.reduction
         if reduction:
             reduction += 7 * (v.maximum - v.hp) // v.maximum
+        if hit.basic and v.reactions and "bramble" in v.reactions.items:
+            reduction += 5
         if v.steadfast and 2 * v.hp > v.maximum:
             reduction += 10
         if v.role == Role.ASSASSIN and v.target != hit.source:
@@ -960,12 +1006,17 @@ class Encounter:
             v.weakened_until = max(v.weakened_until, self.now + hit.weaken)
         if hit.slow and v.titan < 25 and self.now >= v.unstoppable_until:
             v.slowed_until = max(v.slowed_until, self.now + hit.slow)
-        damage = max(1, damage)
+        bonus_true = raw * u.bonus_true_pct // 100 if u.bonus_true_pct and not hit.burn else 0
+        damage = max(1, damage) + bonus_true
         blocked = min(v.shield, damage)
         v.absorbed += blocked
         v.shield -= blocked
         v.reserved_shield = min(v.reserved_shield, v.shield)
         v.temporary_shield = min(v.temporary_shield, v.shield - v.reserved_shield)
+        if v.reactions and v.reactions.decay_remaining:
+            v.reactions.decay_remaining = min(
+                v.reactions.decay_remaining, v.shield - v.reserved_shield - v.temporary_shield
+            )
         actual = min(v.hp, damage - blocked)
         v.hp -= actual
         if v.plot_armor and 0 < 2 * v.hp < v.maximum:
@@ -973,6 +1024,8 @@ class Encounter:
             v.resist += 30
             v.plot_armor = False
         u.dealt += actual
+        if self.track_impacts:
+            self.on_impact(hit, actual, blocked)
         if actual and self.count_contributions:
             u.victims |= 1 << hit.target
         if v.rewind is not None and v.hp and actual:
@@ -989,7 +1042,7 @@ class Encounter:
         if hit.stun and vulnerable_to_cc:
             v.stun = max(v.stun, self.now + max(1, round(hit.stun * v.sustain / 100)))
         if self.damage_log is not None:
-            displayed = damage if hit.burn else max(1, numerator // denominator)
+            displayed = damage if hit.burn else max(1, numerator // denominator) + bonus_true
             self.damage_log.append(
                 Impact(
                     hit.launched,
@@ -1021,6 +1074,8 @@ class Encounter:
                 shield = charges * (v.maximum * v.sustain * (120 if v.crown else 100) // 50000)
                 v.reserved_shield += shield
                 v.shield += shield
+        if v.reactions:
+            v.reactions.react(self, hit, actual, HZ)
         if v.hp:
             return
         if v.key == 8 and not v.fading:
@@ -1082,15 +1137,20 @@ class Encounter:
                 u.restore((u.maximum - u.hp) * u.missing_hp_regen // 100, now)
                 u.next_regen += HZ
             if u.hp and now == u.heal_next and now <= u.boost_end:
-                u.restore((60, 66, 74)[u.tier] * u.potency // 100 + u.maximum * 2 // 100, now)
+                amount = (60, 66, 74)[u.tier] * u.potency // 100 + u.maximum * 2 // 100
+                u.restore(amount * u.boost_percent // 100, now)
                 u.heal_next += HZ
             if u.hp and now == u.burn_next and now <= u.burn_end:
                 self.queue(Packet(u.burn_source, index, u.maximum // 100, False, burn=True))
                 u.burn_next += HZ
             if u.stacks and u.stack_expiry <= now:
                 u.stacks = 0
+            if u.reactions and u.hp:
+                u.reactions.tick(self, index, HZ)
             if u.expires <= now:
                 u.shield = u.reserved_shield + u.temporary_shield
+                if u.reactions:
+                    u.shield += u.reactions.decay_remaining
             if u.hp and u.fading and u.recovery_until < now:
                 u.hp = max(0, u.hp - round(u.maximum * 22 / (100 * HZ)))
                 if not u.hp:
@@ -1107,10 +1167,12 @@ class Encounter:
                 u = units[i]
                 if u.hand:
                     u.sync_hand()
+                if u.reactions:
+                    u.reactions.scale(u)
                 if u.instrument and now % (3 * HZ) == 0:
                     u.restore(u.maximum * 2 // 100, now)
                     if u.key in GROUPS[INSTRUMENT_GROUP]:
-                        u.gain(500, now)
+                        u.gain(u.instrument_mana * 100, now)
                 if u.pulse and self.pulse_due(i):
                     for j in foes:
                         if DIST[u.cell][units[j].cell] == 1:
@@ -1197,6 +1259,7 @@ def duel(
     equipment: tuple[Equip, ...] = (),
     events: list[Event] | None = None,
     engine: type[Encounter] = Encounter,
+    engine_options: dict | None = None,
     maximums: list[int] | None = None,
     shields: list[int] | None = None,
     initial: list[Opening] | None = None,
@@ -1229,7 +1292,7 @@ def duel(
             roster=engine.roster,
         ),
     )
-    fight = engine(*teams, rng, equipment, events)
+    fight = engine(*teams, rng, equipment, events, **(engine_options or {}))
     timed = []
     for team, chosen in zip(teams, perks, strict=True):
         if chosen:
@@ -1241,6 +1304,8 @@ def duel(
             u.deployment_shield(20, 8 * HZ)
         if u.hand:
             u.sync_hand()
+        if u.reactions:
+            u.reactions.scale(u)
     fight.damage_log = damage_log
     fight.count_contributions = contributions is not None
     if initial is not None:

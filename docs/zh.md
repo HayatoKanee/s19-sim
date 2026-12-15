@@ -1,6 +1,6 @@
 # TFT S19 八人策略模拟器
 
-**欢迎参与。** 不会写代码也可以提交[战斗偏差](https://github.com/HayatoKanee/tft-s19-sim/issues/new?template=combat_mismatch.md)或[机制证据](https://github.com/HayatoKanee/tft-s19-sim/issues/new?template=rule_evidence.md)。优先征集中后期独立开局、剩余解锁条件和单个装备、羁绊、强化的边界样例。请把开局信息和战果分开，保留不确定项，隐藏账号和个人信息。见[贡献指南](../CONTRIBUTING.md)。
+**欢迎参与。** 不会写代码也可以提交[战斗偏差](https://github.com/HayatoKanee/tft-s19-sim/issues/new?template=combat_mismatch.md)或[机制证据](https://github.com/HayatoKanee/tft-s19-sim/issues/new?template=rule_evidence.md)。优先征集中后期独立开局、赛季解锁计数的实测证据和单个装备、羁绊、强化的边界样例。请把开局信息和战果分开，保留不确定项，隐藏账号和个人信息。见[贡献指南](../CONTRIBUTING.md)。
 
 支持在开局写入双方的强化，或用 `scenarios` 比较不同的身份、站位、装备和强化假设。省略表示未知，空数组表示已确认无强化。见[完整输入示例](season.md)。[中后期验证](stages.md)列出 15 场抽查中被排除的情况。7 场暂定阵容的胜负预测只对了 5 场，和固定猜左方获胜相同。单独给出幸存者数量后，玩家掉血公式命中 12/14，不代表实战胜率可靠。
 
@@ -28,6 +28,20 @@ python -m s19sim audit-rules --check
 `tactical-v2` 使用 94 个条目的 [19.1 基础数值](fidelity.md#tactical-v2)。双击生成的 HTML，点击棋子可跟踪目标，点击「下次施法」可直接跳帧。蓝条表示法力，青色描边表示护盾，金色底表示施法。技能、回蓝、加时和装备效果属于实验规则。原版回放继续使用 `tactical`。
 
 这个独立 Python 项目用于离线策略实验。每名玩家有自己的商店、金币、经验、棋盘和备战区。八人共用卡池，每名玩家独立解锁。无需启动游戏或登录账号。
+
+## 赛季实验
+
+```sh
+python -m s19sim run --profile season --seed 19 --check --trace trial.jsonl --unlock-stats
+python -m s19sim view trial.jsonl --round 4-1 --odds-seeds 100 --out trial.html
+python -m s19sim run --profile season --seed 19 --games 100 --check --unlock-stats
+```
+
+打开回放的「赛季实验」可查看当前决策前的合奏阵容、乐器报价、增益位置和累计计数。八名玩家共享本局合奏组合。用动作 508 购买神秘乐器，价格等于对应费用，另有独立的刷新随机数。出现频率、自动摆放和应援计次都是[待实测的假设](season-trial.md)。实战开局只应用明确提供的乐器格、乐团成员和合奏组合。
+
+`season` 为 32 个门槛都提供了触发路径。100 局基线策略的 800 个座位中，有 22 种自然触发。新增 6 种里，沉醉、珠光贵气、应援和灵感分别有 30、5、1、1 个座位达标。海之歌站位与最强玛尔扎哈的任务只在受控测试中达标。下次对比可用 `--unlock-stats` 检查不同策略的覆盖率。
+
+用 `python -m s19sim odds boards.json --model season --seeds 1000` 测单场。盲测时在 `freeze` 命令中加 `--comparison season`，统一封存 `client` 与 `season` 的预测。在[同一批 7 个暂定开局](stages.md#client-and-season-on-the-same-inputs)上，两个模型的胜负命中均为 5/7，最常见的带方向掉血命中均为 2/7。战后补装备的实验单列，不计入上述结果。
 
 ## 纯数值战斗
 
@@ -95,7 +109,7 @@ python -m s19sim view match.jsonl --round 4-1 --out replay.html
 - 每名玩家开局获得 2 个组件，第 3 至第 8 阶段开始时各发 1 个。强攻、防护、生命和急速两两合成 10 种装备。棋子最多装备 3 件。出售时装备回到装备栏，合星时优先保留成装，放不下的自动退回。
 - 每步只向模型提供自己的 `observation`，用其中的 `legal` 过滤动作。
 - 每批日志包含多个玩家各自的私有观察。训练时按玩家拆开，按整场对局划分训练集和验证集。战斗结果和最终排名可作标签。
-- 默认命令行 `client` 使用 v4。62 种棋子常规可刷，32 种需要解锁。26 种有自动触发路径，其中部分使用近似条件。锤石、真实伤害阿卡丽、格温、塔莉垭、纳什男爵、娑娜还需要[额外观测](fidelity.md#which-unlocks-can-fire)，普通自博弈不会自动解锁。旧日志沿用原规则。
+- 默认命令行 `client` 使用 v4。62 种棋子常规可刷，32 种需要解锁。26 种有自动触发路径，其中部分使用近似条件。锤石、真实伤害阿卡丽、格温、塔莉垭、纳什男爵、娑娜还需要[额外观测](fidelity.md#which-unlocks-can-fire)，默认自博弈不会自动解锁。切换到 `--profile season` 可运行上述额外实验。旧日志沿用原规则。
 - 经济模式采用简化评分。旧版 `tactical` 按时间步计算寻敌、移动、普攻和受伤，每场战斗最多 32 步。`client` 的独立战斗实验已用同一场录像的四个回合核对部分位置、血量、施法与伤害，技能、强化和羁绊仍有缺口。未做独立对局验证，模拟名次不能直接预测排位表现。
 
 [接入策略示例](../README.md#plug-in-a-policy) · [规则来源、数据核对与近似范围](fidelity.md)

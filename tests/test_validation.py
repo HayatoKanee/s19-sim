@@ -279,6 +279,53 @@ class BlindTest(unittest.TestCase):
             actual = meters(o, raw["trace"], self.timeline)
             self.assertEqual(actual["series"], reference["cases"][0]["series"])
 
+    def test_season_pair_uses_same_board_and_separated_scores(self):
+        pair = self.root / "season-pair"
+        seal = freeze(*self.args, pair, 5, 3, comparison="season")
+        spec = verify(pair, seal)
+        self.assertEqual(spec["studies"], ["client", "season"])
+        opening = spec["openings"][0]
+        for model in spec["studies"]:
+            with gzip.open(pair / f"{opening['id']}-{model}.json.gz", "rt") as f:
+                raw = json.load(f)
+            actual = probe([opening], 5, model=model, opening_only=True, outcomes=True)
+            self.assertEqual(
+                raw["summary"]["signed_counts"],
+                {str(k): v for k, v in actual["cases"][0]["signed_counts"].items()},
+            )
+            self.assertEqual(len(raw["trace"]), 3)
+        measured = self.root / "season-observed.json"
+        save(measured, {**read(self.measured), "seal": seal})
+        review = draft_review(measured)
+        review["cases"][0].update(
+            evidence="Recorded", accept_endpoint=True, signed=-3, cells_by_x=[1]
+        )
+        labels = self.root / "season-labels.json"
+        save(labels, approve(measured, review))
+        with patch("s19sim.validation.freeze._predict", side_effect=AssertionError("new forecast")):
+            result = score(pair, seal, measured, labels, self.root / "paired-report")
+        self.assertEqual(set(result["cases"][0]["models"]), {"client", "season"})
+        self.assertEqual(result["by_stage"]["2"]["hp"]["n_cases"], 1)
+        self.assertNotIn("nearby", result["scores"]["signed_hit"])
+        with self.assertRaises(ValueError):
+            score(self.folder, self.seal, measured, labels, self.root / "wrong-pair")
+
+    def test_lobby_facts_require_season_pair_and_never_accept_labels(self):
+        from s19sim.season_rules import COLLABS
+
+        row = self.args[2]["openings"][0]
+        row.update(collab=list(COLLABS[0]), left_band=[1, 4])
+        self.assertEqual(prepare(*self.args, comparison="season")[0]["left_band"], [1, 4])
+        with self.assertRaises(ValueError):
+            prepare(*self.args)
+        for change in ({"observed": {"winner": "left"}}, {"left_band": [1, 1]}, {"collab": [0, 1]}):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                prepare(
+                    *self.args[:2],
+                    {**self.args[2], "openings": [{**row, **change}]},
+                    comparison="season",
+                )
+
     def test_score_never_repredicts_or_mutates_the_seal(self):
         labels = approve(self.measured, self.review)
         self.assertEqual(labels["cases"][0]["observed"]["vitals"][0]["percent"], [69, 75])

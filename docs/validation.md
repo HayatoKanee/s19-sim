@@ -57,6 +57,8 @@ python -m s19sim.validation measure local/frozen local/scans.json local/capture 
 python -m s19sim.validation review local/capture/measured.json local/review.json
 ```
 
+The default `--comparison timing` pairs the two original timing studies. Add `--comparison season` to the `freeze` command for a direct `client` versus `season` comparison. Give each comparison a fresh output directory and keep its own seal. Both runs of one pair use identical opening records and seed ranges. The optional [observed season fields](season-trial.md#recorded-openings) affect only the season model. The archived model names determine the columns in scoring, stage summaries and timing checks. A repeat on previously read games is a retrospective check.
+
 Store the printed 64-character digest separately. Keep the forecast files away from the reviewer until labels are locked. Each study stores all numerical outcomes and a deterministic trace prefix. The seal binds those files to the protocol, code hashes, source registry, scan and opening plan. This detects edits against a retained digest. It cannot enforce human blinding or provide an independent timestamp.
 
 The meter reader samples at 10 Hz from 1.6 s before the opening for up to 45 s after it. `--include-extra` also archives unscored windows from that scan. Gzip JSON includes a column list, source frame, rate, zero index and per-tick bars. HP and mana fields are bar widths in pixels. Negative stars identify the opposing side. Occlusion, shields, camera changes, summons and cuts can all affect visibility.

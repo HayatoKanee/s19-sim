@@ -77,7 +77,8 @@ function render(){
   const r=rows[idx],same=side===r.side;
   document.documentElement.lang=zh?"zh-CN":"en";
   set("lang",tr("English","中文"));
-  set("brand","TFT　"+info.patch+"　/　"+tr("离线分析","OFFLINE ANALYSIS"));
+  const mode=info.profile.includes("-season-") ? tr("赛季实验","SEASON TRIAL") : tr("离线分析","OFFLINE ANALYSIS");
+  set("brand","TFT　"+info.patch+"　/　"+mode);
   set("title",tr("模拟胜率","Simulated odds"));
   set("left",tr("我在左侧","I am on the left"));set("right",tr("我在右侧","I am on the right"));
   for(const s of ["left","right"])el(s).setAttribute("aria-pressed",side===s);

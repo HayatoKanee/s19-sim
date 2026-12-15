@@ -194,7 +194,7 @@ The current client uses 94 distinct keys with [32 personal unlocks](https://team
 
 Three three-star units of the same one-cost key combine into one four-star unit. It still occupies 27 copies. This uses the [Riot 14.18 rule](https://teamfighttactics.leagueoflegends.com/en-sg/news/game-updates/teamfight-tactics-patch-14-18-notes/) and [current HP values](https://www.littlebuddybot.com/zh/set/). Four-star attack and ability scaling currently use three-star estimates. No ordinary higher-cost merge to four stars is enabled.
 
-The 26 automatic paths below use the audited zero-based ordering. They approximate public trigger semantics. Item tests count equipped slots per holder. A loose Guard component stands in for a vest in the abstract market. Kills count defeated enemies. For heat, a takedown counts once per enemy to whom a unit dealt HP damage. Neutral fights and a ghost owner's extra appearance cannot earn PvP progress.
+The 26 automatic paths in the default `client` profile below use the audited zero-based ordering. They approximate public trigger semantics. Item tests count equipped slots per holder. A loose Guard component stands in for a vest in the abstract market. Kills count defeated enemies. For heat, a takedown counts once per enemy to whom a unit dealt HP damage. Neutral fights and a ghost owner's extra appearance cannot earn PvP progress.
 
 | Keys | Trigger |
 | --- | --- |
@@ -208,7 +208,9 @@ The 26 automatic paths below use the audited zero-based ordering. They approxima
 | 82 | End PvP with at least 85 gold at level 7 or higher |
 | 91 | At level 8 or higher, win four or lose three consecutive PvP fights |
 
-Six keys need external observations. In standalone offline reviews, `Player.record_review` accepts cumulative `charm_ms` (62), `earnings` (72), `cheers` (75), `band_members` and `strongest_43_damage` (90), `inspirations_pvp` (93), and the opening's `song_cells` (84). Missing signals grant nothing. Keys 71 and 72 are mutually exclusive. The default self-play environment has no source for these six signals. Do not inject manual reviews into a deterministic match trace.
+Six keys need external observations in `client`. In standalone offline reviews, `Player.record_review` accepts cumulative `charm_ms` (62), `earnings` (72), `cheers` (75), `band_members` and `strongest_43_damage` (90), `inspirations_pvp` (93), and the opening's `song_cells` (84). Missing signals grant nothing. Keys 71 and 72 are mutually exclusive. The default self-play environment has no source for these six signals. Do not inject manual reviews into a deterministic match trace.
+
+The opt-in [season trial](season-trial.md) adds six event paths, keeps the previous 26 and includes Collab in the count of active traits for key 92. The trial uses the same supply and action IDs plus an optional instrument purchase at index 508. Its trigger counts are model outputs. The timings, item availability and reward handling still need independent checks.
 
 The rightmost slot of the next refresh reserves one newly unlocked key. Multiple rewards queue in order. A depleted key waits for supply. An unowned offer ignored at refresh loses 20 percentage points of weight per shop down to 20%. Holding three or more copies of a gated tier 4 or 5 unit halves its weight while fewer than four live seats have access. The exact reduction curves and queue behavior are assumptions.
 

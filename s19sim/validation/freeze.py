@@ -10,10 +10,13 @@ from ..calibration import ROUNDS
 from ..mechanics import select_study
 from ..probe import MODELS, _board, _loadout, _predict, _speed_cells
 from ..rules import damage_schedule
+from ..season_rules import recorded_season
 from ..skirmish import Trial
 from .sources import digest, eligible, encoded, read, require, save, sha, utc, verify_files
 
 STUDIES = ("nearby", "cadence")
+COMPARISONS = {"timing": STUDIES, "season": (DEFAULT_MODEL, "season")}
+SEASON_FIELDS = {"collab", "left_band", "right_band"}
 OPTIONAL = {
     f"{side}_{suffix}"
     for side in ("left", "right")
@@ -29,7 +32,9 @@ def model_hashes():
     return {p.name: sha(p) for p in sorted(parts)}
 
 
-def prepare(registry, scans, plan):
+def prepare(registry, scans, plan, *, comparison="timing"):
+    require(comparison in COMPARISONS, "Unknown comparison")
+    allowed = FIELDS | OPTIONAL | (SEASON_FIELDS if comparison == "season" else set())
     require(scans["registry_sha256"] == digest(registry), "Mismatched capture manifest")
     require(set(plan) == {"rounds", "openings", "excluded"}, "Unknown plan fields")
     rounds = plan["rounds"]
@@ -54,9 +59,7 @@ def prepare(registry, scans, plan):
     pending = {(i, r) for i in games for r in rounds}
     result = []
     for row in plan["openings"]:
-        require(
-            FIELDS <= row.keys() <= FIELDS | OPTIONAL, "Opening must contain only pre-combat fields"
-        )
+        require(FIELDS <= row.keys() <= allowed, "Opening must contain only pre-combat fields")
         game, r, frame = row["game"], row["round"], row["frame"]
         require((game, r) in pending, "Duplicate or undeclared game and round")
         pending.remove((game, r))
@@ -85,6 +88,8 @@ def prepare(registry, scans, plan):
         left, right = _board(row["left"]), _board(row["right"])
         _loadout(row, left, right)
         recorded_augments(row)
+        if comparison == "season":
+            recorded_season(row, "season")
         _speed_cells(row, "left", left)
         _speed_cells(row, "right", right)
         result.append(
@@ -109,7 +114,10 @@ def simulate(opening, study, seeds, trace_seeds):
     stage = ROUNDS[opening["round"]]
     trial = Trial(True, _speed_cells(opening, "left", left), _speed_cells(opening, "right", right))
     gear = _loadout(opening, left, right)
-    engine = select_study(DEFAULT_MODEL, study)
+    if study in COMPARISONS["season"]:
+        model, engine = study, None
+    else:
+        model, engine = DEFAULT_MODEL, select_study(DEFAULT_MODEL, study)
     history = []
 
     def retain(fight, caps):
@@ -132,7 +140,8 @@ def simulate(opening, study, seeds, trace_seeds):
             right,
             n,
             trial,
-            model=DEFAULT_MODEL,
+            model=model,
+            recorded=recorded_season(opening, model) if model == "season" else None,
             gear=gear,
             perks=recorded_augments(opening),
             timings=True,
@@ -151,7 +160,7 @@ def simulate(opening, study, seeds, trace_seeds):
         "summary": summary,
         "samples": samples,
         "trace": history,
-        "base": damage_schedule(MODELS[DEFAULT_MODEL][2])[stage],
+        "base": damage_schedule(MODELS[model][2])[stage],
     }
 
 
@@ -164,9 +173,12 @@ def _job(job):
     return {"id": opening["id"], "study": study, "file": name, "sha256": sha(output / name)}
 
 
-def freeze(registry, scans, plan, output, seeds=1000, trace_seeds=100, workers=1):
+def freeze(
+    registry, scans, plan, output, seeds=1000, trace_seeds=100, workers=1, *, comparison="timing"
+):
     require(0 < trace_seeds <= seeds and workers > 0, "Invalid seed or worker counts")
-    openings = prepare(registry, scans, plan)
+    openings = prepare(registry, scans, plan, comparison=comparison)
+    studies = COMPARISONS[comparison]
     verify_files(registry)
     output = Path(output)
     output.mkdir(parents=True, exist_ok=False)
@@ -178,13 +190,14 @@ def freeze(registry, scans, plan, output, seeds=1000, trace_seeds=100, workers=1
         "scans_sha256": digest(scans),
         "plan": plan,
         "openings": openings,
-        "studies": list(STUDIES),
+        "studies": list(studies),
+        "comparison": comparison,
         "seeds": seeds,
         "trace_seeds": trace_seeds,
         "code": model_hashes(),
     }
     save(output / "protocol.json", spec)
-    jobs = [(output, row, study, seeds, trace_seeds) for row in openings for study in STUDIES]
+    jobs = [(output, row, study, seeds, trace_seeds) for row in openings for study in studies]
     if workers == 1:
         artifacts = list(map(_job, jobs))
     else:
@@ -201,6 +214,10 @@ def verify(folder, expected):
     seal = read(folder / "seal.json")
     require(sha(folder / "protocol.json") == seal["protocol"], "Opening protocol changed")
     spec = read(folder / "protocol.json")
+    require(
+        tuple(spec["studies"]) == COMPARISONS.get(spec.get("comparison", "timing")),
+        "Unexpected comparison studies",
+    )
     targets = {(o["id"], m) for o in spec["openings"] for m in spec["studies"]}
     for f in seal["forecasts"]:
         k = f["id"], f["study"]

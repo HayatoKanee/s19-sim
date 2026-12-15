@@ -3,10 +3,11 @@
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
-from .baseline import CLIENT
+from .baseline import CLIENT, CURRENT_PROFILES
 from .formation import BAG_SIZE, CELLS, Piece, attach, merge_pieces
 from .quests import Progress, reviewed_unlocks
 from .rules import BENCH, COST, MAX_ACTIONS, SEATS, SHOP, XP, Round, gated_for, sale_price
+from .season_rules import SeasonState
 
 
 class Unit(NamedTuple):
@@ -60,6 +61,10 @@ MATCH_ACTIONS = (
 )
 
 
+COLLECT = len(MATCH_ACTIONS)
+SEASON_ACTIONS = MATCH_ACTIONS + (Action("collect"),)
+
+
 class Offer(NamedTuple):
     key: int | None
     part: int
@@ -105,6 +110,7 @@ class Observation(NamedTuple):
     bag: tuple[int, ...] | None = None
     phase: Phase | None = None
     progress: Progress | None = None
+    season: SeasonState | None = None
 
 
 @dataclass
@@ -133,6 +139,7 @@ class Player:
 
     profile: str = CLIENT
     progress: Progress = field(default_factory=Progress)
+    season: SeasonState | None = None
 
     @property
     def gated(self) -> frozenset[int]:
@@ -158,7 +165,11 @@ class Player:
     def unlock(self, key: int) -> None:
         if key not in self.gated:
             raise ValueError("ordinary unit")
-        if self.profile == CLIENT and key in (71, 72) and self.unlocked.intersection((71, 72)):
+        if (
+            self.profile in CURRENT_PROFILES
+            and key in (71, 72)
+            and self.unlocked.intersection((71, 72))
+        ):
             return  # The two forms are mutually exclusive per seat.
         if key not in self.unlocked:
             self.unlocked.add(key)
@@ -166,7 +177,7 @@ class Player:
 
     def record_review(self, **measurements) -> None:
         """Apply observed cumulative milestone data only in explicit offline reviews."""
-        if self.profile != CLIENT:
+        if self.profile not in CURRENT_PROFILES:
             raise ValueError("observed milestones require the current client profile")
         for key in reviewed_unlocks(self.board, self.level, **measurements):
             self.unlock(key)
@@ -240,7 +251,7 @@ class Player:
         self.gold -= COST[key]
         self.ignored.pop(key, None)
         self.bench.append(Unit(key) if self.bag is None else Piece(key))
-        can_four_star = self.profile == CLIENT and COST[key] == 1
+        can_four_star = self.profile in CURRENT_PROFILES and COST[key] == 1
         for stars in (1, 2, 3) if can_four_star else (1, 2):
             matches = [u for u in self.inventory() if u.key == key and u.stars == stars]
             if len(matches) < 3:

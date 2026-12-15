@@ -60,9 +60,16 @@ const names = {
   move: ["移动", "Move"],
   equip: ["装备", "Equip"],
   draft: ["选秀", "Draft"],
-  upgrade: ["强化", "Upgrade"]
+  upgrade: ["强化", "Upgrade"],
+  collect: ["购买神秘乐器", "Buy a mystical instrument"]
 };
 const perks = {
+  ascension: ["飞升", "Ascension"], partial_ascension: ["部分飞升", "Partial Ascension"],
+  boxing_lessons: ["拳击课程", "Boxing Lessons"], focused_fire: ["集中火力", "Focused Fire"],
+  group_hug: ["团体拥抱", "Group Hug"], group_hug_ii: ["团体拥抱 II", "Group Hug II"],
+  glass_cannon: ["玻璃大炮", "Glass Cannon"], glass_cannon_ii: ["玻璃大炮 II", "Glass Cannon II"],
+  tons_of_stats: ["海量属性", "Tons of Stats"], tons_of_stats_ii: ["海量属性 II", "Tons of Stats II"],
+  rare_collection: ["稀有收藏", "Rare Collection"], plot_armor: ["主角光环", "Plot Armor"],
   grant: ["金币 +8", "+8 gold"], study: ["经验 +8", "+8 XP"],
   savings: ["持有 20 金币时收入 +1", "+1 income at 20 gold"],
   armor: ["双抗 +10", "+10 armor & MR"], vigor: ["生命 +120", "+120 HP"],
@@ -78,6 +85,7 @@ function offerName([key, part, gold, xp]) {
 function describe(s) {
   const [key, i, j] = D.actions[s.action];
   const label = tr(...names[key]);
+  if (key === "collect") return label + " · " + s.season.offer + tr(" 金币"," gold");
   if (key === "draft") return label + " · " + offerName(s.phase.offers[i]);
   if (key === "upgrade") return label + " · " + tr(...perks[s.phase.upgrades[i]]);
   if (key === "lock" && s.locked) return tr("解锁商店", "Unlock shop");
@@ -705,7 +713,37 @@ function showOdds(row) {
   put("oddsNote", row.seeds + tr(" 次模拟 · 按本回合最终站位", " simulations · Final positions"));
 }
 
+function showSeason(obs) {
+  const s = obs.season, box = $("season");
+  box.hidden = !s;
+  if (!s) return;
+  const tiles = obs.instruments.map(coordinate);
+  const sale = s.offer !== null ? tr("乐器报价 ", "Instrument offer ") + s.offer + tr(" 金币"," gold") : "";
+  const field = tiles.length ? tr("海之歌 ", "Beach Pop ") + tiles.join(" / ") : "";
+  put("seasonTitle", [tr("赛季实验 · 决策前进度","Season trial · Before action"), sale, field].filter(Boolean).join("　"));
+  const data = $("seasonData");
+  data.replaceChildren();
+  add(data,"p",tr("本局合奏成员　","Collab members · ") + s.collab.map(unit).join(" · ") + " · " + unit(93));
+  const bars = add(data,"div");
+  const stats = [
+    [tr("沉醉秒数","Captivated seconds"),s.captivated_ticks/D.ticksPerSecond,275],
+    [tr("珠光贵气","Bling earned"),s.bling,320],
+    [tr("应援","Cheers"),s.cheers,250],
+    [tr("灵感 · 需 10 级","Inspiration · Lv 10"),s.inspirations,20],
+    [tr("乐团成员","Band members"),s.band.length,5],
+    [unit(43) + tr(" 伤害"," damage"),s.damage43,60000]
+  ];
+  for (const [name,n,limit] of stats) {
+    const label = add(bars,"label",name + "　" + n.toLocaleString() + " / " + limit.toLocaleString());
+    const meter = add(label,"progress");
+    meter.max = limit;
+    meter.value = Math.min(limit,n);
+  }
+  if (s.band.length) add(data,"p",tr("已购乐器费用　","Purchased tiers · ")+s.band.join(" · "));
+}
+
 function showMatch(round, obs, kind, index) {
+  showSeason(obs);
   showOdds(round.odds?.[seat]);
   $("matchBar").hidden = false;
   if (D.reference) showReference();
