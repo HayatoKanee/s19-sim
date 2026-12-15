@@ -102,6 +102,20 @@ function render(){
   fields.forEach(([k,v])=>{const box=add(list,"div");add(box,"dt",k);add(box,"dd",v)});
   const note=el("note");note.replaceChildren();
   add(note,"p",tr("固定双方开局，多次改变随机种子。区间只反映抽样波动，阵容识别、未知强化和模型误差都可能改变真实胜率。","These draws vary only the seed. The interval excludes lineup errors, unknown perks and model error. Real odds may differ."));
+  if(r.scenarios){
+    const x=r.scenarios;
+    const range=same?x.win_rate_range:x.loss_rate_range;
+    add(note,"h2",tr("不同开局假设下的胜率　","Win range across opening assumptions · ")+range.map(pct).join("–"));
+    if(x.majority_changes)add(note,"p",tr("改变开局假设会改变多数判断，建议先核实输入。","The majority call changes across assumptions. Verify the inputs first."));
+    for(const choice of x.alternatives){
+      add(note,"p",choice.name+" · "+pct(same?choice.win_rate:choice.loss_rate)+tr("　预计掉血 "," · Expected HP loss ")+(same?choice.expected_hp_loss:choice.expected_opponent_hp_loss).toFixed(2));
+    }
+  }
+  for(const s of ["left","right"]){
+    const a=r.augments[s];
+    const names=a===null?tr("未知，按无加成估算","Unknown, no bonus assumed"):a.length?a.join(" · "):tr("无","None");
+    add(note,"p",tr(s==="left"?"左方强化　":"右方强化　",s==="left"?"Left augments · ":"Right augments · ")+names);
+  }
   for(const txt of r.limitations)add(note,"p",tr("原始标注　","Source note · ")+txt);
   for(const [keys,msg] of [[r.projection_keys,tr("技能近似估算","Estimated abilities")],[r.role_fallback_keys,tr("使用职业通用值","Role fallback")],[r.four_star_attack_spell_fallback_keys,tr("四星攻击和技能暂用三星值","Four-star attack and abilities use three-star values")]]){
     if(keys.length)add(note,"p",msg+"　"+keys.map(k=>"#"+k).join(" · "));

@@ -74,6 +74,9 @@ def parser():
     native.add_argument("--seconds", type=int, default=10, help="Opening window in seconds (1–45)")
     command("review", "Create a separate result review sheet", "measured", "out")
     command(
+        "settlements", "Check recorded player HP losses against counted survivors", "cases", "out"
+    )
+    command(
         "score",
         "Score sealed data with a completed review sheet",
         "frozen",
@@ -314,6 +317,13 @@ def main(argv=None):
             )
         elif op == "review":
             save(args.out, draft_review(args.measured))
+        elif op == "settlements":
+            from .settlements import audit_settlements
+
+            result = audit_settlements(read(args.cases))
+            save(args.out, result)
+            print(json.dumps(result["by_stage"], indent=2))
+            return 0
         elif op == "score":
             labels = approve(args.measured, read(args.review))
             approved = args.out.with_name(args.out.name + ".approved.json")

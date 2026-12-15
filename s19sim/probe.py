@@ -7,6 +7,7 @@ from statistics import mean, median
 
 from . import outcomes as metrics
 from .arena import DIST
+from .augments import Selections, recorded_augments
 from .baseline import CLIENT, DEFAULT_MODEL, check_sources, target_fields
 from .bonuses import HEART
 from .duel import HZ, INSTRUMENT_GROUP, MIX_GROUP, Encounter, Event, Impact, Opening, duel
@@ -135,6 +136,8 @@ def _loadout(lineup: dict, left: tuple[Piece, ...], right: tuple[Piece, ...]) ->
         item = row.get("item")
         if not isinstance(item, str) or item not in ITEMS:
             raise ValueError("invalid measured equipment tag")
+        if item in ("thief", "crownguard") and t:
+            raise ValueError("opening item requires deployment-time evidence")
         if item in ("rageblade", "swiftstriker") and t:
             raise ValueError("stacking item and emblem require deployment-time gear")
         if item == "rageblade" and cell in lineup.get(side + "_speed", ()):
@@ -158,11 +161,14 @@ def _loadout(lineup: dict, left: tuple[Piece, ...], right: tuple[Piece, ...]) ->
             if part not in gear:
                 raise ValueError(f"upgrade requires {part}")
             gear.remove(part)
-        if len(gear) >= 3 or (item in gear and item not in VOW_ITEMS):
+        if len(gear) >= 3 or (item in gear and item not in VOW_ITEMS and item != "stoneplate"):
             raise ValueError("unsupported duplicate or excess equipment")
         if item in VOW_ITEMS and any(k in VOW_ITEMS and k != item for k in gear):
             raise ValueError("use a consistent Vow variant on a holder")
         gear.append(item)
+    for index, gear in enumerate(installed):
+        if "thief" in gear and (len(gear) != 3 or any(e.tick for e in loadout if e.index == index)):
+            raise ValueError("supply both observed thief rolls at deployment")
     return (
         *_board_effects(lineup, "left", left, 0),
         *_board_effects(lineup, "right", right, len(left)),
@@ -181,6 +187,7 @@ def _predict(
     gear: tuple[Equip, ...],
     timings: bool,
     samples: list[metrics.Sample] | None,
+    perks: Selections = ((), ()),
     initial: list[Opening] | None = None,
     trace: Callable[[Skirmish, tuple[tuple[int, ...], ...]], None] | None = None,
     example: list[Impact] | None = None,
@@ -197,6 +204,10 @@ def _predict(
     if four_star and model != DEFAULT_MODEL:
         raise ValueError("four-star openings require the current client model")
     options = {"equipment": gear} if model != "control" else {}
+    if any(perks):
+        if model != DEFAULT_MODEL:
+            raise ValueError("recorded augments require a client model")
+        options["perks"] = perks
     if engine is not None:
         options["engine"] = engine
     clocks = defaultdict(list)
@@ -427,6 +438,7 @@ def probe(
                 trial,
                 model=model,
                 gear=gear if equipment else (),
+                perks=recorded_augments(row),
                 timings=timings,
                 samples=samples,
                 initial=initial,

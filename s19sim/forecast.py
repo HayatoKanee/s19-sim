@@ -46,6 +46,65 @@ def _openings(source: list | dict) -> list[dict]:
     return result
 
 
+def _scenarios(row: dict, default: dict, seeds: int, side: str) -> dict:
+    """Assess explicit alternatives with shared seeds. Never assign them probability mass."""
+    alternatives = row["scenarios"]
+    allowed = {
+        "left",
+        "right",
+        "gear",
+        "left_augments",
+        "right_augments",
+        "left_instruments",
+        "right_instruments",
+    }
+    if not isinstance(alternatives, list) or not alternatives:
+        raise ValueError("provide named scenarios with pre-combat changes")
+    seen = set()
+    results = []
+    for option in alternatives:
+        if not isinstance(option, dict) or set(option) != {"name", "changes"}:
+            raise ValueError("expected scenario name and changes")
+        name, changes = option["name"], option["changes"]
+        if not isinstance(name, str) or not name.strip() or name.strip() in seen:
+            raise ValueError("expected distinct scenario names")
+        seen.add(name.strip())
+        if not isinstance(changes, dict) or not changes or not changes.keys() <= allowed:
+            raise ValueError("only pre-combat fields may change")
+        if "gear" in changes and (
+            not isinstance(changes["gear"], list)
+            or any(not isinstance(g, dict) or g.get("second", 0) != 0 for g in changes["gear"])
+        ):
+            raise ValueError("scenarios require deployment-time gear")
+        board = {k: v for k, v in row.items() if k != "scenarios"}
+        board.update(changes)
+        other = probe([board], seeds, model=DEFAULT_MODEL, opening_only=True, side=side)["cases"][0]
+        results.append({"name": name.strip(), **other["odds"]})
+    models = [default, *results]
+
+    def span(key):
+        values = [m[key] for m in models]
+        return [min(values), max(values)]
+
+    def majority(m):
+        return next((k for k in ("win_rate", "loss_rate", "draw_rate") if m[k] > 0.5), None)
+
+    return {
+        "alternatives": results,
+        "majority_changes": len({majority(m) for m in models}) > 1,
+        **{
+            key + "_range": span(key)
+            for key in (
+                "win_rate",
+                "loss_rate",
+                "draw_rate",
+                "expected_hp_loss",
+                "expected_opponent_hp_loss",
+            )
+        },
+    }
+
+
 def forecast(source: list | dict, seeds: int = 1000, *, side: str = "left") -> dict:
     rows = _openings(source)
     data = probe(rows, seeds, model=DEFAULT_MODEL, opening_only=True, side=side)
@@ -60,6 +119,7 @@ def forecast(source: list | dict, seeds: int = 1000, *, side: str = "left") -> d
                 **case["odds"],
                 "opponent_win_mc95": rival["win_mc95"],
                 "limitations": row.get("limitations", []),
+                "augments": {s: row.get(f"{s}_augments") for s in ("left", "right")},
                 "projection_keys": case["projection_keys"],
                 "role_fallback_keys": case["role_fallback_keys"],
                 "four_star_attack_spell_fallback_keys": case.get(
@@ -67,6 +127,8 @@ def forecast(source: list | dict, seeds: int = 1000, *, side: str = "left") -> d
                 ),
             }
         )
+        if "scenarios" in row:
+            cases[-1]["scenarios"] = _scenarios(row, case["odds"], seeds, side)
     return {
         "profile": CLIENT,
         **target_fields(CLIENT),

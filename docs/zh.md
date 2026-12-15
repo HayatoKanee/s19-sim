@@ -2,6 +2,8 @@
 
 **欢迎参与。** 不会写代码也可以提交[战斗偏差](https://github.com/HayatoKanee/tft-s19-sim/issues/new?template=combat_mismatch.md)或[机制证据](https://github.com/HayatoKanee/tft-s19-sim/issues/new?template=rule_evidence.md)。优先征集中后期独立开局、剩余解锁条件和单个装备、羁绊、强化的边界样例。请把开局信息和战果分开，保留不确定项，隐藏账号和个人信息。见[贡献指南](../CONTRIBUTING.md)。
 
+支持在开局写入双方的强化，或用 `scenarios` 比较不同的身份、站位、装备和强化假设。省略表示未知，空数组表示已确认无强化。见[完整输入示例](season.md)。[中后期验证](stages.md)列出 15 场抽查中被排除的情况。7 场暂定阵容的胜负预测只对了 5 场，和固定猜左方获胜相同。单独给出幸存者数量后，玩家掉血公式命中 12/14，不代表实战胜率可靠。
+
 命令行默认使用 `client`，固定目标为 **19.1C**。`audit-client` 只读安装目录里的 `TFT/Engine/Build/Build.version`，核对腾讯版构建号 `Shipping.rls-19.1.0.6110175`。该构建可确认主版本 19.1。C 热补丁依据[国服更新公告](https://lol.qq.com/news/detail.shtml?docid=1228742056498266157)、[Riot 更新记录](https://teamfighttactics.leagueoflegends.com/en-us/news/game-updates/teamfight-tactics-patch-19-1/)和录像面板推定，日志保留 `patch_basis=inferred`。客户端升级后，离线目标保持固定。
 
 `run`、`probe`、`calibrate` 和 `audit-rules` 默认使用同一版数值假设。K/DA 第一档按 8% 减蓝。整局参考文件和 `measure` 清单在根对象写 `"patch": "19.1C"`，独立阵容数组在每一行写该字段。缺失、混用或误填其他版本时会中止。旧录像保留原有标签和实验配置。历史 19.1B 得分不能计入 19.1C 验证结果。

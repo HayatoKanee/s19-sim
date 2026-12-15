@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from statistics import mean, median
 
 from . import firstcasts
+from .augments import recorded_augments
 from .baseline import DEFAULT_MODEL, KDA_REDUCTION, PATCH, check_sources, target_fields
 from .duel import HZ, LIMIT, Encounter, Impact
 from .flight import FlightStudy
@@ -249,6 +250,7 @@ def _forecast(
             trial,
             model=model,
             gear=tuple(e for e in gear if e.tick == 0),
+            perks=recorded_augments(row),
             timings=False,
             samples=None,
             trace=measure if points else None,

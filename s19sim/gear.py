@@ -46,6 +46,23 @@ VISAGE = Bonus(hp=300, durability=10, regen=2, missing_hp_regen=2)
 ITEMS = {
     # Explicitly observed non-damaging cast mode for the deployment probe.
     "horn": Bonus(),
+    "sword": Bonus(attack=10),
+    "crownguard": Bonus(hp=150, power=10, armor=20),
+    "dragon_claw": Bonus(resist=60),
+    "gunblade": Bonus(attack=20, power=20, regen=1),
+    "hand": Bonus(crit=20, regen=1, attack=18, power=18),
+    # Only the visible, already rolled pair is used. No random guesses.
+    "thief": Bonus(hp=150, crit=20),
+    "adaptive": Bonus(resist=20, regen=3, mana_gain_percent=15),
+    "archangel": Bonus(power=30, regen=1),
+    "giant_slayer": Bonus(attack=15, power=15, speed=15, amp=15),
+    "infinity": Bonus(attack=35, crit=35),
+    "last_whisper": Bonus(attack=15, speed=20, crit=20),
+    "nashor": Bonus(hp=150, power=15, speed=10, crit=20),
+    "quicksilver": Bonus(resist=20, crit=20, speed=15),
+    "steadfast": Bonus(hp=250, armor=20, crit=20, durability=5),
+    "void_staff": Bonus(power=35, speed=15, regen=1),
+    "warmog": Bonus(hp=550),
     "bow": Bonus(speed=10),
     "flickerblades": Bonus(speed=20, power=10),
     "belt": BELT,

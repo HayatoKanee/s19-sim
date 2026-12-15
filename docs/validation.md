@@ -2,6 +2,8 @@
 
 Use `python -m s19sim.validation` from the project root. The offline commands separate the starting board, the prediction archive, the video measurements and the final labels. Keep local recordings and generated outputs under ignored paths. The Python dependencies are available with `python -m pip install -e ".[vision]"`. Fetching also needs yt-dlp, Node and FFmpeg on PATH, or the executable paths through `--yt-dlp` and `--ffmpeg`. Scoring an archived run only needs the standard library and the package.
 
+For a stage-by-stage audit or an independent check using recorded survivors and player HP, see [mid and late game validation](stages.md).
+
 ## 1. Choose the games before inspecting outcomes
 
 Use one full game per file. Prefer distinct uploaders. Check for edits, reposts, common lobbies, speed changes and obscured HUDs. Record any known overlap. Register *all* videos used for rule changes or template calibration in the development list. An upload date or a generic 19.1 tag is insufficient. A creator's explicit 19.1C tag supports inclusion but cannot prove a server build. The reader rejects conflicting lettered patches and PBE declarations. Separate generic `#pbe` hashtags trigger an additional sensitivity analysis.

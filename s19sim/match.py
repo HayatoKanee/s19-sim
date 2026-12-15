@@ -2,13 +2,14 @@
 
 from random import Random
 
+from .augments import LEGACY
 from .formation import PARTS, Piece
 from .market import Market
 from .player import ACTIONS, DRAFT, END, UPGRADE, Offer, Phase, Player
 from .rules import AUGMENTS, BY_TIER, OPEN, SEATS, Round
 
 NEUTRAL = -1
-PERKS = ("grant", "study", "savings", "armor", "vigor", "focus", "haste")
+PERKS = LEGACY
 STARTERS = tuple(k for k in BY_TIER[0] if k in OPEN)
 
 

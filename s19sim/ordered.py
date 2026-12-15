@@ -86,6 +86,7 @@ class OrderedEncounter(RefinedEncounter):
                 u.regen,
                 u.mana_on_hit,
                 tuple(initial.get(i, ())),
+                u.augment_signature,
             )
             for i in self.sides[side]
             for u in (self.units[i],)

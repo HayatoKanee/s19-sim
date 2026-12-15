@@ -65,6 +65,12 @@ def _metrics(raw, opening, observed):
             **distribution(counts, target),
         )
     if winner is not None:
+        # Winner-only reviews still carry probability information when the
+        # exact player damage or surviving roster is obscured.
+        result["direction_brier"] = round(
+            sum((signs[k] / n - (k == winner)) ** 2 for k in ("left", "right", "draw")), 6
+        )
+        result["majority_issued"] = majority is not None
         result["winner_hit"] = majority == winner
         result["winner_probability"] = signs[winner] / n
     if "survivors" in observed:
@@ -134,6 +140,8 @@ def aggregate(rows):
     summary = {"games": len({r["game"] for r in rows}), "cases": len(rows)}
     for metric in (
         "winner_hit",
+        "majority_issued",
+        "winner_probability",
         "signed_hit",
         "direction_brier",
         "signed_crps",
@@ -159,6 +167,22 @@ def aggregate(rows):
             values["n_cases"] = sum(map(len, games.values()))
         summary[metric] = values
     return summary
+
+
+def by_stage(rows, excluded):
+    """Keep unscorable and unlabelled rounds visible, including wholly missing stages."""
+    stages = sorted({r["round"].split("-")[0] for r in (*rows, *excluded)})
+    result = {}
+    for stage in stages:
+        cases = [r for r in rows if r["round"].startswith(stage + "-")]
+        omitted = [r for r in excluded if r["round"].startswith(stage + "-")]
+        result[stage] = {
+            **aggregate(cases),
+            "registered": len(cases) + len(omitted),
+            "excluded": len(omitted),
+            "without_known_limitations": sum(not r["limitations"] for r in cases),
+        }
+    return result
 
 
 def score(folder, seal, measured, review, dest):
@@ -232,6 +256,7 @@ def score(folder, seal, measured, review, dest):
         "review": sha(review),
         "scored": utc(),
         "scores": aggregate(rows),
+        "by_stage": by_stage(rows, spec["plan"]["excluded"]),
         "without_pbe_hashtag": aggregate([r for r in rows if not r["pbe_hashtag"]]),
         "no_known_limitations": aggregate([r for r in rows if not r["limitations"]]),
         "seeds": spec["seeds"],

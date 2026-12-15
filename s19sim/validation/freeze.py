@@ -4,6 +4,7 @@ import gzip
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+from ..augments import recorded_augments
 from ..baseline import DEFAULT_MODEL, PATCH
 from ..calibration import ROUNDS
 from ..mechanics import select_study
@@ -16,7 +17,7 @@ STUDIES = ("nearby", "cadence")
 OPTIONAL = {
     f"{side}_{suffix}"
     for side in ("left", "right")
-    for suffix in ("speed", "instruments", "heart_bias", "big_solo", "health_db")
+    for suffix in ("speed", "instruments", "heart_bias", "big_solo", "health_db", "augments")
 }
 FIELDS = {"game", "round", "frame", "left", "right", "gear", "limitations"}
 
@@ -83,6 +84,7 @@ def prepare(registry, scans, plan):
         )
         left, right = _board(row["left"]), _board(row["right"])
         _loadout(row, left, right)
+        recorded_augments(row)
         _speed_cells(row, "left", left)
         _speed_cells(row, "right", right)
         result.append(
@@ -132,6 +134,7 @@ def simulate(opening, study, seeds, trace_seeds):
             trial,
             model=DEFAULT_MODEL,
             gear=gear,
+            perks=recorded_augments(opening),
             timings=True,
             samples=samples,
             engine=engine,

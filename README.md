@@ -32,6 +32,8 @@ python -m s19sim odds boards.json --seeds 1000 --side left
 python -m s19sim odds boards.json --seeds 1000 --side right --out odds.html
 ```
 
+For known team bonuses and uncertain inputs, [record augments or compare alternative openings](docs/season.md). The [stage 3–5 audit](docs/stages.md) documents the current failure cases and an independent player damage check.
+
 The output separates wins, draws, losses and expected HP cost. The 95% Wilson interval describes sampling uncertainty inside this model. It excludes input mistakes and model error. [Model assumptions and missing signals](docs/fidelity.md#which-unlocks-can-fire) matter even after thousands of repetitions.
 
 Before pairing, call `scout_odds(game.observe(seat), seeds=100)` during a client PvP planning step. Import it from `s19sim`. Pass `opponent=3` to examine a single live rival. Otherwise the report includes every live rival and a uniform average. This query starts independent RNGs and uses your perks, public deployments and their held components. It cannot read hidden rival perks or future decisions.

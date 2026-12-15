@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from random import Random
 from typing import NamedTuple
 
+from . import augments
 from .arena import DIST, item_buffs
 from .formation import CELLS, COLUMNS, GUARD, POWER, TEMPO, VITALITY, Piece
 from .gear import (
@@ -72,7 +73,7 @@ class Unit(Actor):
     growth: int = 0
     mana_on_hit: int = 0
     horn: bool = False
-    scaling_armor: bool = False
+    scaling_armor: int = 0
     instrument: bool = False
     encore: int = 0
     emblem_ready: int = 0
@@ -118,6 +119,26 @@ class Unit(Actor):
     swift_emblem: bool = False
     casts: int = 0
     victims: int = 0
+    plot_armor: bool = False
+    bonus_health_pct: int = 0
+    crit_damage: int = 140
+    crown: bool = False
+    temporary_shield: int = 0
+    temporary_expiry: int = 0
+    dragon_next: int = 0
+    gunblade: bool = False
+    hand: bool = False
+    hand_bonus: int = 0
+    archangel_next: int = 0
+    quicksilver_next: int = 0
+    unstoppable_until: int = 0
+    giant_slayer: bool = False
+    nashor: bool = False
+    steadfast: bool = False
+    last_whisper: bool = False
+    sunder_until: int = 0
+    void_staff: bool = False
+    augment_signature: tuple[str, ...] = ()
 
     @property
     def stats(self) -> Stats:
@@ -141,7 +162,7 @@ class Unit(Actor):
         """Add the difference only. Preserve missing HP on a mid-fight threshold change."""
         hp = self.base_health
         gain = 0
-        percent = self.mix_health
+        percent = self.mix_health + self.bonus_health_pct
         if count >= 2:
             hp += 100
             if self.key in GROUPS[HEALTH_GROUP] or self.emblem_ready:
@@ -187,13 +208,33 @@ class Unit(Actor):
             self.overflow = min(self.cap, self.overflow + total - self.cap)
         self.mana = min(self.cap, total)
 
+    def received(self, amount: int) -> int:
+        return amount * self.sustain * (120 if self.crown else 100) // 10000
+
+    def deployment_shield(self, percent: int, expires: int) -> None:
+        # Both modeled opening shields share the eight-second expiry. Their
+        # unused portion must survive shorter spells and remain separate from Vow.
+        if self.temporary_shield and expires != self.temporary_expiry:
+            raise ValueError("opening shields must share an expiry")
+        amount = self.received(self.maximum * percent // 100)
+        self.temporary_shield += amount
+        self.temporary_expiry = expires
+        self.shield += amount
+
+    def sync_hand(self) -> None:
+        gain = 18 if self.hp * 2 > self.maximum else 0
+        self.potency += gain - self.hand_bonus
+        self.damage_bonus += gain - self.hand_bonus
+        self.hand_bonus = gain
+
     def protect(self, amount: int, now: int) -> None:
-        self.shield = max(self.shield, amount * self.sustain // 100 + self.reserved_shield)
+        reserved = self.reserved_shield + self.temporary_shield
+        self.shield = max(self.shield, self.received(amount) + reserved)
         self.expires = now + 4 * HZ
 
     def restore(self, amount: int, now: int) -> None:
         if self.hp:
-            amount = amount * self.sustain // 100
+            amount = self.received(amount)
             if self.burn_end >= now and self.burn_source != -1:
                 amount = amount * 67 // 100
             self.hp = min(self.maximum, self.hp + amount)
@@ -257,7 +298,19 @@ class Unit(Actor):
         if now == 0 and grant_start and bonus.start:
             self.gain(bonus.start * 100, now)
         if item == "stoneplate":
-            self.scaling_armor = True
+            self.scaling_armor += 1
+        elif item == "crownguard":
+            self.crown = True
+        elif item == "dragon_claw":
+            self.bonus_health_pct += 6
+            self.dragon_next = now + 2 * HZ
+        elif item == "gunblade":
+            self.gunblade = True
+            self.omnivamp += 15
+        elif item == "hand":
+            self.hand = True
+            self.omnivamp += 12
+            self.sync_hand()
         elif item == "titan":
             self.titan = 0
         elif item == "rageblade":
@@ -277,8 +330,35 @@ class Unit(Actor):
             self.kraken = 0
         elif item == "flickerblades":
             self.flicker_attacks = 0
-        elif item == "gauntlet":
+        elif item in ("gauntlet", "infinity"):
+            if self.spell_crit:
+                self.crit_damage += 10
             self.spell_crit = True
+        elif item == "adaptive":
+            if self.role in (Role.TANK, Role.FIGHTER):
+                self.guard += 30
+                self.resist += 30
+            else:
+                self.damage_bonus += 10
+                self.potency += 10
+        elif item == "warmog":
+            self.bonus_health_pct += 18
+        elif item == "archangel":
+            self.archangel_next = now + 5 * HZ
+        elif item == "quicksilver":
+            self.quicksilver_next = now + HZ
+            self.unstoppable_until = now + 18 * HZ
+            self.stun = self.slowed_until = 0
+        elif item == "giant_slayer":
+            self.giant_slayer = True
+        elif item == "nashor":
+            self.nashor = True
+        elif item == "steadfast":
+            self.steadfast = True
+        elif item == "last_whisper":
+            self.last_whisper = True
+        elif item == "void_staff":
+            self.void_staff = True
 
 
 class Opening(NamedTuple):
@@ -390,6 +470,7 @@ def _side(
             )
         )
         team[-1].update_health(counts[HEALTH_GROUP])
+    augments.apply_start(team, perks, counts[HEALTH_GROUP])
     return team
 
 
@@ -536,7 +617,7 @@ class Encounter:
         if not u.hp:
             return
         u.equip(e.item, self.now, e.gold, grant_start=not self._deploying)
-        if e.item == "health_mix" or (e.item in ITEMS and ITEMS[e.item].hp):
+        if e.item in ("health_mix", "dragon_claw") or (e.item in ITEMS and ITEMS[e.item].hp):
             allies = [self.units[j] for j in self.sides[self.side(e.index)]]
             count = len({a.key for a in allies if a.emblem_ready or a.key in GROUPS[HEALTH_GROUP]})
             for ally in allies:
@@ -608,8 +689,11 @@ class Encounter:
             raw = (105, 159, 240)[u.tier] * attack_pct // 100
             u.flurry -= 1
         packet = self.attack_packet(i, raw)
-        if self.critical(i):
-            packet = packet._replace(raw=packet.raw * 14 // 10)
+        critical = self.critical(i)
+        if u.nashor and u.key != 1:
+            self.attack_mana(i, 400 if critical else 200)
+        if critical:
+            packet = packet._replace(raw=packet.raw * u.crit_damage // 100)
             if u.flail:
                 u.stacks = min(u.stacks + 1, 4)
                 u.stack_expiry = self.now + 5 * HZ
@@ -751,7 +835,7 @@ class Encounter:
         if not power:
             return
         if u.spell_crit and self.critical(i, spell=True):
-            power = power * 14 // 10
+            power = power * u.crit_damage // 100
         self.emit_spell(i, foes, primary, spell, power)
 
     def emit_spell(self, i: int, foes: list[int], primary: int, spell: Effect, power: int) -> None:
@@ -794,7 +878,16 @@ class Encounter:
 
     def heal_from_hit(self, hit: Packet, actual: int) -> None:
         u = self.units[hit.source]
+        if u.gunblade and actual:
+            friends = self.available(self.side(hit.source))
+            if friends:
+                patient = min(
+                    (self.units[j] for j in friends), key=lambda v: (v.hp / v.maximum, v.tie)
+                )
+                patient.restore(actual // 5, self.now)
         drain = hit.lifesteal + u.omnivamp
+        if u.hand and 2 * u.hp < u.maximum:
+            drain += 12
         if u.missing_vamp:
             drain += u.missing_vamp * (2 * u.maximum - u.hp) // u.maximum
         if drain and u.hp:
@@ -825,17 +918,27 @@ class Encounter:
         # A queued hit still lands after the attacker's death.
         resistance = v.resist if hit.magic else v.guard
         if v.scaling_armor:
-            resistance += 10 * self.attackers(hit.target)
+            resistance += 10 * v.scaling_armor * self.attackers(hit.target)
+        if u.last_whisper and not hit.burn:
+            v.sunder_until = self.now + 3 * HZ
+        if not hit.magic and self.now < v.sunder_until:
+            resistance = resistance * 70 // 100
+        if u.void_staff and not hit.burn:
+            v.shred_until = self.now + 5 * HZ
         if hit.shred:
-            v.shred_until = self.now + 4 * HZ
+            v.shred_until = max(v.shred_until, self.now + 4 * HZ)
         if hit.magic and self.now < v.shred_until:
             resistance = resistance * 70 // 100
         amp = u.amp + 5 * u.stacks - 10 * (self.now < u.weakened_until)
+        if u.giant_slayer and v.role == Role.TANK:
+            amp += 15
         raw = hit.raw * amp // 100
         raw = self.overtime_damage(raw)
         reduction = v.reduction
         if reduction:
             reduction += 7 * (v.maximum - v.hp) // v.maximum
+        if v.steadfast and 2 * v.hp > v.maximum:
+            reduction += 10
         if v.role == Role.ASSASSIN and v.target != hit.source:
             reduction += 15
         if hit.burn:
@@ -855,15 +958,20 @@ class Encounter:
                 v.burn_source = hit.source
         if hit.weaken:
             v.weakened_until = max(v.weakened_until, self.now + hit.weaken)
-        if hit.slow and v.titan < 25:
+        if hit.slow and v.titan < 25 and self.now >= v.unstoppable_until:
             v.slowed_until = max(v.slowed_until, self.now + hit.slow)
         damage = max(1, damage)
         blocked = min(v.shield, damage)
         v.absorbed += blocked
         v.shield -= blocked
         v.reserved_shield = min(v.reserved_shield, v.shield)
+        v.temporary_shield = min(v.temporary_shield, v.shield - v.reserved_shield)
         actual = min(v.hp, damage - blocked)
         v.hp -= actual
+        if v.plot_armor and 0 < 2 * v.hp < v.maximum:
+            v.guard += 30
+            v.resist += 30
+            v.plot_armor = False
         u.dealt += actual
         if actual and self.count_contributions:
             u.victims |= 1 << hit.target
@@ -876,7 +984,9 @@ class Encounter:
         self.heal_from_hit(hit, actual)
         if actual and v.titan >= 0:
             v.stack_titan()
-        if hit.stun and v.titan < 25:
+        # The triggering packet may have completed Titan's final stack.
+        vulnerable_to_cc = v.titan < 25 and self.now >= v.unstoppable_until
+        if hit.stun and vulnerable_to_cc:
             v.stun = max(v.stun, self.now + max(1, round(hit.stun * v.sustain / 100)))
         if self.damage_log is not None:
             displayed = damage if hit.burn else max(1, numerator // denominator)
@@ -895,7 +1005,7 @@ class Encounter:
                     blocked,
                     actual,
                     damage - blocked - actual,
-                    v.stun if hit.stun and v.titan < 25 else None,
+                    v.stun if hit.stun and vulnerable_to_cc else None,
                     v.maximum,
                     displayed if displayed != damage else None,
                 )
@@ -908,7 +1018,7 @@ class Encounter:
             if charges:
                 v.emergency_shield -= charges
                 v.gain(1500 * charges, self.now, same_impact=same_impact)
-                shield = charges * (v.maximum * v.sustain // 500)
+                shield = charges * (v.maximum * v.sustain * (120 if v.crown else 100) // 50000)
                 v.reserved_shield += shield
                 v.shield += shield
         if v.hp:
@@ -951,6 +1061,18 @@ class Encounter:
             self.equip(e)
         for index in self.order:
             u = units[index]
+            if u.temporary_shield and now >= u.temporary_expiry:
+                u.shield -= u.temporary_shield
+                u.temporary_shield = 0
+            if u.hp and u.dragon_next and now == u.dragon_next:
+                u.restore(u.maximum // 40, now)
+                u.dragon_next += 2 * HZ
+            if u.archangel_next and u.hp and now == u.archangel_next:
+                u.potency += 20
+                u.archangel_next += 5 * HZ
+            if u.quicksilver_next and u.hp and now == u.quicksilver_next:
+                u.tempo += round(u.stats.speed * 0.03)
+                u.quicksilver_next += HZ
             if u.rewind and u.hp:
                 u.restore(u.rewind.pop(now, 0), now)
             if u.health_bias and u.hp and now % (4 * HZ) == 0:
@@ -968,7 +1090,7 @@ class Encounter:
             if u.stacks and u.stack_expiry <= now:
                 u.stacks = 0
             if u.expires <= now:
-                u.shield = u.reserved_shield
+                u.shield = u.reserved_shield + u.temporary_shield
             if u.hp and u.fading and u.recovery_until < now:
                 u.hp = max(0, u.hp - round(u.maximum * 22 / (100 * HZ)))
                 if not u.hp:
@@ -983,6 +1105,8 @@ class Encounter:
             foes = living[1 - side]
             for i in allies:
                 u = units[i]
+                if u.hand:
+                    u.sync_hand()
                 if u.instrument and now % (3 * HZ) == 0:
                     u.restore(u.maximum * 2 // 100, now)
                     if u.key in GROUPS[INSTRUMENT_GROUP]:
@@ -1106,6 +1230,17 @@ def duel(
         ),
     )
     fight = engine(*teams, rng, equipment, events)
+    timed = []
+    for team, chosen in zip(teams, perks, strict=True):
+        if chosen:
+            augments.after_deployment(team, chosen)
+            if not augments.TIMED.isdisjoint(chosen):
+                timed.append((team, chosen))
+    for u in fight.units:
+        if u.crown:
+            u.deployment_shield(20, 8 * HZ)
+        if u.hand:
+            u.sync_hand()
     fight.damage_log = damage_log
     fight.count_contributions = contributions is not None
     if initial is not None:
@@ -1118,6 +1253,9 @@ def duel(
     ticks = 0
     while ticks < fight.limit and all(any(u.hp for u in team) for team in teams):
         ticks += 1
+        if timed and ticks % HZ == 0:
+            for team, chosen in timed:
+                augments.tick(team, chosen, ticks // HZ)
         fight.step(ticks)
         if capture_frames:
             frames.append(tuple(u.frame() for u in fight.units))
