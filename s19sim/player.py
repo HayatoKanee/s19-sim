@@ -3,8 +3,10 @@
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
+from .baseline import CLIENT
 from .formation import BAG_SIZE, CELLS, Piece, attach, merge_pieces
-from .rules import BENCH, COST, GATED, MAX_ACTIONS, SHOP, XP, Round, sale_price
+from .quests import Progress, reviewed_unlocks
+from .rules import BENCH, COST, MAX_ACTIONS, SEATS, SHOP, XP, Round, gated_for, sale_price
 
 
 class Unit(NamedTuple):
@@ -49,6 +51,27 @@ TACTICAL_ACTIONS = ACTIONS + (
     *(Action("equip", i, j) for i in range(BAG_SIZE) for j in range(10)),
 )
 TACTICAL_INDEX = {a: i for i, a in enumerate(TACTICAL_ACTIONS)}
+DRAFT = len(TACTICAL_ACTIONS)
+UPGRADE = DRAFT + SEATS
+MATCH_ACTIONS = (
+    TACTICAL_ACTIONS
+    + tuple(Action("draft", i) for i in range(SEATS))
+    + tuple(Action("upgrade", i) for i in range(3))
+)
+
+
+class Offer(NamedTuple):
+    key: int | None
+    part: int
+    gold: int
+    xp: int
+
+
+class Phase(NamedTuple):
+    kind: str
+    offers: tuple[Offer, ...]
+    upgrades: tuple[str, ...]
+    perks: tuple[str, ...]
 
 
 class Public(NamedTuple):
@@ -80,6 +103,8 @@ class Observation(NamedTuple):
     remaining: int
     legal: tuple[int, ...]
     bag: tuple[int, ...] | None = None
+    phase: Phase | None = None
+    progress: Progress | None = None
 
 
 @dataclass
@@ -104,6 +129,14 @@ class Player:
     remaining: int = MAX_ACTIONS
     bag: list[int] | None = None
     grants: list[int] = field(default_factory=list)
+    costs: dict[int, int] = field(default_factory=lambda: XP)
+
+    profile: str = CLIENT
+    progress: Progress = field(default_factory=Progress)
+
+    @property
+    def gated(self) -> frozenset[int]:
+        return gated_for(self.profile)
 
     def grant(self, part: int) -> None:
         if self.bag is None or len(self.grants) >= BAG_SIZE:
@@ -116,18 +149,27 @@ class Player:
 
     def add_xp(self, amount: int) -> None:
         self.xp += amount
-        while self.level in XP and self.xp >= XP[self.level]:
-            self.xp -= XP[self.level]
+        while self.level in self.costs and self.xp >= self.costs[self.level]:
+            self.xp -= self.costs[self.level]
             self.level += 1
-        if self.level not in XP:
+        if self.level not in self.costs:
             self.xp = 0
 
     def unlock(self, key: int) -> None:
-        if key not in GATED:
+        if key not in self.gated:
             raise ValueError("ordinary unit")
+        if self.profile == CLIENT and key in (71, 72) and self.unlocked.intersection((71, 72)):
+            return  # The two forms are mutually exclusive per seat.
         if key not in self.unlocked:
             self.unlocked.add(key)
             self.pending.append(key)
+
+    def record_review(self, **measurements) -> None:
+        """Apply observed cumulative milestone data only in explicit offline reviews."""
+        if self.profile != CLIENT:
+            raise ValueError("observed milestones require the current client profile")
+        for key in reviewed_unlocks(self.board, self.level, **measurements):
+            self.unlock(key)
 
     def record_roll(self, rnd: Round) -> None:
         if rnd < (2, 4):
@@ -163,7 +205,7 @@ class Player:
         result = [END, LOCK]
         if self.gold >= 2:
             result.append(ROLL)
-        if self.gold >= 4 and self.level in XP:
+        if self.gold >= 4 and self.level in self.costs:
             result.append(XP_BUY)
         board, bench = len(self.board), len(self.bench)
         for i, key in enumerate(self.shop):
@@ -198,7 +240,8 @@ class Player:
         self.gold -= COST[key]
         self.ignored.pop(key, None)
         self.bench.append(Unit(key) if self.bag is None else Piece(key))
-        for stars in (1, 2):
+        can_four_star = self.profile == CLIENT and COST[key] == 1
+        for stars in (1, 2, 3) if can_four_star else (1, 2):
             matches = [u for u in self.inventory() if u.key == key and u.stars == stars]
             if len(matches) < 3:
                 break

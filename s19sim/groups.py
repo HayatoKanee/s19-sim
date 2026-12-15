@@ -1,8 +1,16 @@
 """Non-singleton group membership for the numeric profile. No combat effects."""
 
-from collections.abc import Iterable
+from __future__ import annotations
 
-from .player import Token
+from collections.abc import Iterable
+from typing import TYPE_CHECKING
+
+from .baseline import CLIENT
+from .formation import COLUMNS, GUARD, Piece
+from .parameters import ROLE_BY_KEY, Role
+
+if TYPE_CHECKING:
+    from .player import Token
 
 GROUPS = (
     frozenset([0, 12, 15, 25, 36, 47, 52, 56, 61, 75]),  # 0
@@ -37,7 +45,6 @@ GROUPS = (
 # A unit belonging to both groups counts once. Upgrades replace weaker copies.
 QUESTS = (
     (39, 3, 3, False, (10, 23)),
-    (46, 3, 5, True, (15, 22)),
     (51, 7, 4, False, (6, 12)),
     (57, 7, 4, False, (2, 16)),
     (63, 7, 5, True, (13, 3)),
@@ -54,16 +61,61 @@ def group_counts(board: Iterable[Token]) -> tuple[int, ...]:
     return tuple(len(keys & group) for group in GROUPS)
 
 
-def board_unlocks(board: Iterable[Token], level: int) -> Iterable[int]:
+# Preserve both the former filters and their ordering when replaying old logs.
+_LEGACY_QUESTS = (QUESTS[0], (46, 3, 5, True, (15, 22)), *QUESTS[1:])
+# First active breakpoint by group. K/DA uses unique stars, not member count.
+_BREAKPOINTS = (3, 2, 3, 2, 2, 2, 1, 3, 2, 2, 3, 2, 2, 3, 2, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 2)
+
+
+def item_unlocks(board: Iterable[Piece], level: int) -> Iterable[int]:
+    """One qualifying holder is required. A recipe occupies one slot."""
+    for unit in board:
+        k, items = unit.key, unit.items
+        if not items:
+            continue
+        if k == 13 and unit.stars >= 2:
+            yield 5
+        if k == 15 and unit.stars >= 2:
+            yield 47
+        if len(items) >= 2:
+            if k in GROUPS[15]:
+                yield 16
+            if any(k in GROUPS[group] for group in (4, 23, 3)):
+                yield 30
+        if level >= 7:
+            # GUARD is the abstract armor component. Do not count a finished recipe.
+            if GUARD in items and ROLE_BY_KEY[k] in (Role.CASTER, Role.MARKSMAN):
+                yield 50
+            if len(items) == 3 and (k in GROUPS[0] or k in GROUPS[21]):
+                yield 56
+
+
+def board_unlocks(board: Iterable[Token], level: int, *, profile: str = CLIENT) -> Iterable[int]:
+    board = tuple(board)
     stars = {}
     for unit in board:
         stars[unit.key] = max(unit.stars, stars.get(unit.key, 0))
-    for reward, minimum, target, weighted, groups in QUESTS:
+    quests = QUESTS if profile == CLIENT else _LEGACY_QUESTS
+    for reward, minimum, target, weighted, groups in quests:
         if level < minimum:
             continue
         eligible = stars.keys() & frozenset().union(*(GROUPS[i] for i in groups))
         total = sum(stars[k] for k in eligible) if weighted else len(eligible)
         if total >= target:
             yield reward
-    if level >= 7 and sum(len(stars.keys() & GROUPS[i]) >= 2 for i in (1, 8, 14)) >= 2:
-        yield 40
+    if profile != CLIENT:
+        if level >= 7 and sum(len(stars.keys() & GROUPS[i]) >= 2 for i in (1, 8, 14)) >= 2:
+            yield 40
+        return
+
+    if (
+        level >= 8
+        and all(isinstance(p, Piece) for p in board)
+        and sum(0 <= p.cell < 2 * COLUMNS for p in board) == 1
+    ):
+        yield 88
+    if level >= 9:
+        totals = list(group_counts(board))
+        totals[10] = sum(stars[k] for k in stars.keys() & GROUPS[10])
+        if sum(n >= t for n, t in zip(totals, _BREAKPOINTS, strict=True)) >= 9:
+            yield 92

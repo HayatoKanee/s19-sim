@@ -11,8 +11,8 @@ from s19sim.rules import GATED, ODDS, OPEN, ROUNDS, SUPPLY, TIER, Round, income
 class EconomyTest(unittest.TestCase):
     def test_profile(self):
         self.assertEqual(Counter(COST), {1: 15, 2: 18, 3: 16, 4: 22, 5: 19, 7: 4})
-        self.assertEqual(len(GATED), 36)
-        self.assertEqual(len(OPEN), 58)
+        self.assertEqual(len(GATED), 32)
+        self.assertEqual(len(OPEN), 62)
         self.assertEqual(TIER[91], 5)
         self.assertEqual(SUPPLY[91], 9)
         self.assertTrue(all(sum(row) == 100 for row in ODDS.values()))

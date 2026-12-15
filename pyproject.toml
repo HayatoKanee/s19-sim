@@ -3,8 +3,8 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "s19-sim"
-version = "0.3.0"
+name = "tft-s19-sim"
+version = "0.5.0"
 description = "Headless eight-seat economy and formation experiments for Set 19"
 requires-python = ">=3.11"
 license = "Apache-2.0"
@@ -12,14 +12,18 @@ license-files = ["LICENSE"]
 readme = "README.md"
 dependencies = []
 
+[project.optional-dependencies]
+vision = ["numpy", "opencv-python-headless"]
+recognition = ["numpy", "opencv-python-headless", "onnxruntime"]
+
 [project.scripts]
 s19sim = "s19sim.__main__:main"
 
 [tool.setuptools]
-packages = ["s19sim"]
+packages = ["s19sim", "s19sim.validation"]
 
 [tool.setuptools.package-data]
-s19sim = ["viewer.html", "viewer.css", "viewer.js"]
+s19sim = ["viewer.html", "viewer.css", "viewer.js", "odds.html"]
 
 [tool.ruff]
 line-length = 100

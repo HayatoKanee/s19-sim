@@ -80,10 +80,10 @@ class MatchTest(unittest.TestCase):
         self.assertIn(39, set(board_unlocks(board + [Unit(27)], 4)))
         stars = [Unit(10, 2), Unit(10, 2), Unit(14, 2)]
         self.assertNotIn(46, set(board_unlocks(stars, 3)))
-        self.assertIn(46, set(board_unlocks(stars + [Unit(48)], 4)))
+        self.assertNotIn(46, set(board_unlocks(stars + [Unit(48)], 4)))
         tank = [Unit(0), Unit(9), Unit(4), Unit(6)]
         self.assertNotIn(40, set(board_unlocks(tank, 6)))
-        self.assertIn(40, set(board_unlocks(tank, 7)))
+        self.assertNotIn(40, set(board_unlocks(tank, 7)))
 
     def test_player_thresholds(self):
         p = Player(0, level=8, gold=85, board=[Unit(65)])

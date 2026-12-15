@@ -12,7 +12,7 @@ Contest = Callable[[Board, Board, int, Random], int]
 
 
 def rating(unit: Token) -> int:
-    return (4 + COST[unit.key]) * (1, 2, 4)[unit.stars - 1]
+    return (4 + COST[unit.key]) * (1, 2, 4, 8)[unit.stars - 1]
 
 
 def contest(left: Board, right: Board, stage: int, rng: Random) -> int:

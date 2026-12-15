@@ -14,6 +14,13 @@ Policy = Callable[[Observation], int]
 
 def baseline(obs: Observation) -> int:
     """Fill slots, improve a unit, then invest excess gold."""
+    if obs.phase and obs.phase.offers:
+        return max(
+            zip(obs.phase.offers, obs.legal, strict=True),
+            key=lambda pair: pair[0].gold + pair[0].xp,
+        )[1]
+    if obs.phase and obs.phase.upgrades:
+        return obs.legal[0]
     reserve = 30 if obs.hp > 35 else 0
     if obs.bench:
         best = max(range(len(obs.bench)), key=lambda i: rating(obs.bench[i]))
@@ -91,8 +98,10 @@ def make_policy(name: str, seed: int, seat: int) -> Policy:
     if name == "baseline":
         return baseline
     if name == "hold":
-        return lambda obs: END
+        return lambda obs: END if END in obs.legal else obs.legal[0]
     if name == "random":
         rng = Random(f"{seed}/policy/{seat}")
-        return lambda obs: END if rng.random() < 0.25 else rng.choice(obs.legal)
+        return lambda obs: (
+            END if END in obs.legal and rng.random() < 0.25 else rng.choice(obs.legal)
+        )
     raise ValueError(f"unknown policy {name}")

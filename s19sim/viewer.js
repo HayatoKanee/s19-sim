@@ -45,7 +45,7 @@ let lang = D.languages.zh ? "zh" : "en";
 const tr = (cn, en) => lang === "zh" ? cn : en;
 const unit = k => D.languages[lang]?.units[k] ?? "#" + k;
 const group = k => D.languages[lang]?.groups[k] ?? "G" + k;
-const player = i => tr("玩家 ", "P") + (i + 1);
+const player = i => i === -1 ? tr("野怪", "Neutrals") : tr("玩家 ", "P") + (i + 1);
 const names = {
   end: ["结束准备", "End planning"],
   roll: ["刷新商店", "Refresh"],
@@ -58,12 +58,28 @@ const names = {
   recall: ["下场", "Bench"],
   swap: ["替换", "Swap"],
   move: ["移动", "Move"],
-  equip: ["装备", "Equip"]
+  equip: ["装备", "Equip"],
+  draft: ["选秀", "Draft"],
+  upgrade: ["强化", "Upgrade"]
 };
+const perks = {
+  grant: ["金币 +8", "+8 gold"], study: ["经验 +8", "+8 XP"],
+  savings: ["持有 20 金币时收入 +1", "+1 income at 20 gold"],
+  armor: ["双抗 +10", "+10 armor & MR"], vigor: ["生命 +120", "+120 HP"],
+  focus: ["初始法力 +15", "+15 starting mana"], haste: ["攻速 +0.1", "+0.1 AS"]
+};
+const roundName = r => r.kind === "draft" ? tr("共享选秀", "Shared draft") :
+  r.kind === "pve" ? tr("野怪", "Neutral encounter") : tr("玩家对战", "PvP");
+function offerName([key, part, gold, xp]) {
+  const extra = key !== null ? unit(key) : gold ? "+" + gold + tr(" 金币", " gold") : "+" + xp + " XP";
+  return extra + " · " + itemName(part);
+}
 
 function describe(s) {
   const [key, i, j] = D.actions[s.action];
   const label = tr(...names[key]);
+  if (key === "draft") return label + " · " + offerName(s.phase.offers[i]);
+  if (key === "upgrade") return label + " · " + tr(...perks[s.phase.upgrades[i]]);
   if (key === "lock" && s.locked) return tr("解锁商店", "Unlock shop");
   if (key === "move") return label + " " + unit(s.board[i][0]) + " " + coordinate(s.board[i][2]) + " → " +
     coordinate(j);
@@ -167,6 +183,13 @@ function timeline() {
     fill: "none",
     "vector-effect": "non-scaling-stroke"
   });
+  if (D.reference) {
+    draw(svg, "path", {
+      d: D.reference.rounds.slice(0,R.length).map((r,j)=>(j?"L":"M")+x(j)+","+y(r.hp)).join(" "),
+      stroke: "#fac377", "stroke-width": 2, "stroke-dasharray":"6 4",
+      fill:"none","vector-effect":"non-scaling-stroke"
+    });
+  }
   draw(svg, "path", {
     d: "M" + x(pos) + " 1 V98",
     stroke: "#eef7e6",
@@ -227,6 +250,13 @@ function describePiece(piece) {
   return [unit(key), stars + tr(" 星", " stars"), ...traits(key), ...items.map(itemName)].join(" · ");
 }
 
+const isCast = action => ["ward", "pulse", "bolt"].includes(action);
+const actionName = action => ({
+  ward: tr("护盾", "Ward"), pulse: tr("脉冲", "Pulse"), bolt: tr("飞弹", "Bolt"),
+  attack: tr("普攻", "Attack"), move: tr("移动", "Move"), idle: tr("待命", "Ready"),
+  out: tr("阵亡", "Out")
+})[action];
+
 function putPiece(tile, piece, status) {
   const [key, stars, , items] = piece;
   tile.classList.add("filled", "c" + D.cost[key]);
@@ -241,11 +271,34 @@ function putPiece(tile, piece, status) {
   if (status) {
     const hp = add(slot, "span", undefined, "hp");
     add(hp, "span").style.width = 100 * status.hp / status.max + "%";
+    if (status.cap) {
+      const mp = add(slot, "span", undefined, "hp mana");
+      add(mp, "span").style.width = 100 * status.mana / status.cap + "%";
+    }
+    if (status.shield) tile.classList.add("shielded");
+    if (isCast(status.action)) tile.classList.add("casting");
+    if (status.action) tile.dataset.actor = status.actor;
   } else gear(slot, items);
   tile.title = coordinate(status?.cell ?? piece[2]) + " · " + describePiece(piece);
   if (status) tile.title += " · " + status.hp + " HP · " + status.dealt + tr(" 伤害", " damage");
+  if (status?.action) {
+    tile.title += " · " + status.mana + "/" + status.cap + " MP · " + tr("护盾 ", "Shield ") +
+      status.shield + tr(" / 已吸收 ", " / blocked ") + status.absorbed + " · " + actionName(status.action);
+    if (status.aim) tile.title += " → " + status.aim;
+  }
+  if (D.baseStats) {
+    const [health, ad, speed, armor, resist, range, start, max] = D.baseStats[key];
+    tile.title += tr(" · 基础值 ", " · Base ") + health[stars-1] + " HP · " + (ad[stars-1] ?? ("≈" + ad.at(-1))) +
+      " AD · " + speed / 100 + tr(" 攻速 · 双抗 ", " AS · Armor/MR ") + armor + "/" + resist +
+      tr(" · 射程 ", " · Range ") + range + " · " + start + "/" + max + " MP";
+  }
   tile.setAttribute("aria-label", tile.title);
-  tile.onfocus = tile.onclick = tile.onpointerenter = () => put("inspector", tile.title);
+  tile.onfocus = tile.onpointerenter = () => put("inspector", tile.title);
+  tile.onclick = () => {
+    if (!status?.action) return tile.onfocus();
+    tracked = tracked === status.actor ? -1 : status.actor;
+    drawBattle();
+  };
 }
 
 function field(size, entries, from = -1, to = -1) {
@@ -291,7 +344,8 @@ function deploy(obs, kind, i, j) {
     .board[index]));
 }
 
-let inBattle = false,
+let tracked = -1,
+  inBattle = false,
   clock = 0,
   watching = null;
 
@@ -306,6 +360,7 @@ function stopBattle() {
 }
 
 function exitBattle() {
+  tracked = -1;
   stopBattle();
   inBattle = false;
   clock = 0;
@@ -316,11 +371,19 @@ function drawBattle() {
   const snapshot = frames[clock];
   const cells = new Map();
   const totals = [];
-  [...left, ...right].forEach(([piece], n) => {
-    const [raw, hp, dealt] = snapshot[n];
+  const roster = [...left, ...right];
+  const events = [];
+  const orient = raw => seat === a ? raw : 55 - raw;
+  roster.forEach(([piece], n) => {
+    const [raw, hp, dealt, mana, shield, target, action, absorbed, cap] = snapshot[n];
     const foe = (n < left.length) !== (seat === a);
-    const cell = seat === a ? raw : 55 - raw;
+    const cell = orient(raw);
+    const label = unit(piece[0]) + " " + coordinate(cell);
+    const aim = target >= 0 ? unit(roster[target][0][0]) + " " + coordinate(orient(snapshot[target][0])) : "";
+    if (isCast(action)) events.push(label + " · " + actionName(action) + " → " + aim);
+    if (!hp && clock && frames[clock-1][n][1]) events.push(label + tr(" 阵亡", " fell"));
     const status = {
+      actor: n, mana, shield, aim, action, absorbed, cap,
       hp,
       cell,
       foe,
@@ -341,7 +404,22 @@ function drawBattle() {
   const count = Array.from(cells.values()).filter(c => !c.status.foe).length;
   put("boardLabel", player(seat) + " vs " + player(rival) + (ghost ? tr(" 镜像", " ghost") : ""));
   put("boardNote", tr("己方存活 ", "Surviving allies ") + count);
-  put("inspector", tr("青色为己方，红色为对手。选择棋子查看剩余生命与累计伤害。",
+  if (D.baseStats) {
+    const actor = $("board").querySelector('[data-actor="' + tracked + '"]');
+    if (actor) {
+      actor.classList.add("tracking");
+      $("board").querySelector('[data-actor="' + snapshot[tracked][5] + '"]')?.classList.add("targeted");
+    }
+    put("inspector", actor?.title ?? tr("点击棋子跟踪目标与基础属性。蓝条为法力，青色描边为护盾，金色表示施法。",
+      "Select a unit to track its target and base stats. Blue shows mana, cyan a shield and gold a cast."));
+    const phase = clock > D.overtime ? tr("加时 · ", "Overtime · ") : "";
+    put("events", phase + (clock / D.ticksPerSecond).toFixed(1) + " s  ·  " + (events.join("   /   ") ||
+      (D.patch || "19.1") + tr(" 基础属性 · 实验技能", " base stats · Experimental spells")));
+    put("nextCast", tr("下次施法", "Next cast"));
+    const next = frames.findIndex((frame, i) => i > clock && frame.some(row => isCast(row[6])));
+    $("nextCast").disabled = next < 0;
+    $("nextCast").onclick = () => { stopBattle(); clock = next; drawBattle(); };
+  } else put("inspector", tr("青色为己方，红色为对手。选择棋子查看剩余生命与累计伤害。",
     "Teal marks allies and red marks opponents. Select a unit for HP and damage."));
   damageTable(totals, clock);
   if (clock === length) stopBattle();
@@ -369,6 +447,7 @@ function mode(obs, kind, i, j) {
   $("tabs").hidden = !D.tactical;
   $("fight").disabled = !available;
   $("battlebar").hidden = !inBattle;
+  $("events").hidden = $("nextCast").hidden = !inBattle || !D.baseStats;
   $("planning").hidden = inBattle;
   $("bag").hidden = !D.tactical;
   $("damagePanel").hidden = !available;
@@ -397,7 +476,7 @@ function watch() {
   watching = setInterval(() => {
     clock++;
     drawBattle()
-  }, 400);
+  }, D.baseStats ? 1000 / D.ticksPerSecond : 400);
 }
 $("fight").onclick = () => {
   pause();
@@ -478,11 +557,36 @@ function roster(round) {
   });
   const out = $("fights");
   out.replaceChildren();
+  if (round.order) {
+    put("fightLabel",tr("选取顺序", "Pick order"));
+    round.order.forEach((id,n) => {
+      const s = round.steps[id][0];
+      const row = add(out, "div", undefined, "out" + (id === seat ? " focus" : ""));
+      add(row,"b",String(n+1));
+      add(row,"span",player(id));
+      add(row,"span",offerName(s.phase.offers[D.actions[s.action][1]]));
+    });
+    return;
+  }
+  put("fightLabel",tr("回合结果","Round results"));
   if (!round.fights) add(out, "p", tr("野怪回合，无玩家战斗", "Neutral round, no PvP"), "meta");
-  for (const [a, b, ghost, damage] of round.fights ?? []) {
+  for (const [a, b, ghost, damage, detail] of round.fights ?? []) {
     const row = add(out, "div", undefined, "out" + (a === seat || (b === seat && !ghost) ? " focus" : ""));
     const ghostLost = ghost && damage > 0;
     const rival = player(b) + (ghost ? tr(" 镜像", " ghost") : "");
+    if (b === -1) {
+      const result = round.settlement.find(s => s.seat === a);
+      add(row, "b", player(a));
+      add(row, "span", damage > 0 ? tr("胜", "Won") : damage < 0 ? tr("负", "Lost") : tr("平","Draw"));
+      add(row,"span",result.lost ? "−" + result.lost : "—",result.lost ? "bad" : "good");
+      continue;
+    }
+    if (damage === 0) {
+      add(row, "b", tr("平局", "Draw"));
+      add(row, "span", player(a) + " / " + rival);
+      add(row, "span", "−" + detail[4] + (ghost ? "" : " × 2"), "bad");
+      continue;
+    }
     add(row, "b", (damage > 0 ? player(a) : rival) + tr(" 胜", " won"), "good");
     add(row, "span", damage > 0 ? rival : player(a));
     add(row, "span", ghostLost ? "—" : "−" + Math.abs(damage), "bad");
@@ -496,6 +600,7 @@ function render() {
     list = round.steps[seat],
     obs = list[step];
   const [kind, i, j] = D.actions[obs.action];
+  if (D.fullMatch) showMatch(round,obs,kind,i);
   for (const id of ["decisions", "back", "play", "forward"]) $(id).hidden = inBattle;
   timeline();
   put("trend", player(seat) + tr("  ·  回合初生命值", "  ·  Opening HP") + "   " + obs.hp + " / 100");
@@ -517,7 +622,7 @@ function render() {
     add(el, "strong", value);
   }
   put("actionLabel", round.label + tr("  操作记录", "  Decisions"));
-  put("phase", tr("准备阶段 · 操作前", "Planning · Before action"));
+  put("phase", kind === "draft" ? tr("选秀 · 选取前", "Draft · Before pick") : tr("准备阶段 · 操作前", "Planning · Before action"));
   $("actions").replaceChildren();
   list.forEach((s, n) => {
     const b = add($("actions"), "button", undefined, "act");
@@ -543,7 +648,7 @@ function render() {
     const key = obs.shop[i];
     const count = (snap, star) => [...snap.board, ...snap.bench].filter(([k, n]) => key === k && star === n)
       .length;
-    const upgrade = [3, 2].find(n => count(after, n) > count(obs, n));
+    const upgrade = [4, 3, 2].find(n => count(after, n) > count(obs, n));
     if (upgrade) detail += tr(" · 合成 " + upgrade + " 星", " · Upgraded to " + upgrade + " stars");
   }
   if (kind === "equip" && after) {
@@ -562,6 +667,9 @@ function render() {
     " · Pending ") + obs.pending.map(unit).join(", ") : ""));
   $("unlocked").title = obs.unlocked.map(unit).join(", ");
   mode(obs, kind, i, j);
+  const picking = kind === "draft" && !inBattle;
+  for (const el of [$("board"), $("planning"), $("inspector"), $("boardLabel").parentElement])
+    el.hidden = picking;
   units("bench", obs.bench, 9, ["field", "swap", "sell_bench"].includes(kind) ? i : -1);
   units("shop", obs.shop.map(k => k === null ? null : [k, 0]), 5, kind === "buy" ? i : -1);
   const owned = new Set(obs.board.map(([key]) => key));
@@ -578,18 +686,258 @@ function render() {
   roster(round);
 }
 
+let running = false, advanceTimer = null;
+const winner = D.result.placements.indexOf(1);
+function showOdds(row) {
+  $("matchOdds").hidden = !row;
+  if (!row) return;
+  const percent = rate => (rate * 100).toFixed(1) + "%";
+  const pct = [row.win_rate, row.draw_rate, row.loss_rate];
+  document.querySelectorAll("#matchOdds i").forEach((bar, i) => {
+    bar.style.width = (pct[i] * 100) + "%";
+  });
+  put("oddsFor", tr("开战阵容 vs ", "At deployment vs ") + player(row.opponent) +
+      (row.ghost ? tr(" 的镜像", " (ghost)") : ""));
+  put("oddsWin", tr("胜 ", "Win ") + percent(row.win_rate));
+  put("oddsDraw", tr("平 ", "Draw ") + percent(row.draw_rate));
+  put("oddsLoss", tr("负 ", "Loss ") + percent(row.loss_rate));
+  put("oddsCost", tr("预计掉血 ", "Expected HP loss ") + row.expected_hp_loss.toFixed(2));
+  put("oddsNote", row.seeds + tr(" 次模拟 · 按本回合最终站位", " simulations · Final positions"));
+}
+
+function showMatch(round, obs, kind, index) {
+  showOdds(round.odds?.[seat]);
+  $("matchBar").hidden = false;
+  if (D.reference) showReference();
+  const end = round.settlement.find(row => row.seat === seat);
+  put("roundKind",round.label + " · " + roundName(round));
+  put("balance",player(seat) + "   " + obs.hp + " → " + end.hp + tr(" 生命", " HP") +
+    "   ·   " + tr("结算后 ", "After round ") + end.gold + tr(" 金币", " gold") +
+    (end.rank ? "   ·   #" + end.rank : ""));
+  $("pace").setAttribute("aria-label",tr("全局播放速度","Match speed"));
+  const active = kind === "upgrade" ? [...obs.phase.perks,obs.phase.upgrades[index]] : obs.phase.perks;
+  const row = $("perks");
+  row.hidden = !active.length || kind === "draft";
+  row.replaceChildren();
+  for (const k of active) add(row,"span",tr(...perks[k]));
+  const el = $("choices");
+  el.replaceChildren();
+  el.hidden = kind !== "upgrade" && kind !== "draft";
+  if (!el.hidden) {
+    const draft = kind === "draft";
+    const labels = draft ? obs.phase.offers.map(offerName) : obs.phase.upgrades.map(k=>tr(...perks[k]));
+    add(el,"h2",draft ? tr("选秀 · 第 ","Draft · Pick ") + (round.order.indexOf(seat)+1) :
+      tr("本轮强化","Upgrade selection"));
+    const grid = add(el,"div");
+    labels.forEach((label,n) => add(grid,"span",(n === index ? "✓  " : "") + label,n===index ? "picked" : ""));
+  }
+  updateMatchButton();
+  put("results", $("standings").hidden ? tr("最终排名", "Standings") : tr("收起排名", "Hide standings"));
+}
+
+function updateMatchButton() {
+  put("runMatch", running ? tr("暂停全局","Pause match") : tr("播放全局","Play match"));
+  $("runMatch").setAttribute("aria-pressed",running);
+}
+
+function videoLink(link, second) {
+  second = Math.floor(second);
+  link.href = "https://www.youtube.com/watch?v=" + D.reference.video_id + "&t=" + second + "s";
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.textContent = String(Math.floor(second/60)).padStart(2,"0")+":"+String(second%60).padStart(2,"0")+" ↗";
+}
+
+function showAccuracy(data) {
+  const el=$("accuracy"), audit=data.settlement;
+  el.hidden=!audit;
+  el.replaceChildren();
+  if (!audit) return;
+  const metrics=[
+    [tr("录像存活数 → 扣血","Damage from recorded survivors"),audit.exact,audit.checked],
+    [tr("独立模拟 → 扣血","Damage in independent run"),data.pvp_hp_drop_exact,data.pvp_overlap]
+  ];
+  for (const [label,k,n] of metrics) {
+    const box=add(el,"div");
+    add(box,"span",label);
+    add(box,"strong",k+" / "+n);
+    const bar=add(box,"progress");
+    bar.max=n||1;
+    bar.value=k;
+    bar.setAttribute("aria-label",label);
+  }
+  let note=tr("逐轮核对玩家对战扣血。左侧已知战斗结果，右侧由模拟器自行战斗。缺失值不计分。",
+    "Exact HP losses in PvP. The first check uses recorded outcomes. The second simulates the fights. Missing values are excluded.");
+  if (data.pvp_positive_losses) note+=tr(" 录像实际掉血时，独立模拟命中 "," When the recording shows a loss, the independent run matches ")+
+    data.pvp_positive_exact+"/"+data.pvp_positive_losses+tr("。"," rounds.");
+  if (audit.initial_exact!==audit.exact) note+=tr(" 首次标注命中 "," First-pass matches ")+audit.initial_exact+"/"+audit.checked+tr("，复核帧后修正。"," before frame review.");
+  if (audit.alternative_exact!==audit.exact) note+=tr(" 若剔除疑似召唤物，命中 "," Excluding suspected summons gives ")+
+    audit.alternative_exact+"/"+audit.checked+tr("。此假设未计入主结果。"," under a separate hypothesis.");
+  add(el,"p",note);
+}
+
+function showReference() {
+  $("reference").hidden = false;
+  const q = D.reference, row = q.rounds[pos];
+  put("referenceName",tr("录像虚线 · ","Recording · ")+q.patch+" · "+q.context);
+  put("recorded", row ? [
+    row.round, row.hp+" HP", row.level ? "Lv."+row.level : "",
+    row.need ? row.xp+"/"+row.need+" XP" : "",
+    row.gold != null ? row.gold+tr(" 金币"," gold") : ""
+  ].filter(Boolean).join("  ·  ") : tr("该玩家已结束对局","Recorded player finished"));
+  videoLink($("videoLink"),row?.second ?? q.finish);
+  const expanded = !$("comparison").hidden;
+  $("compare").setAttribute("aria-expanded",expanded);
+  put("compare", expanded ? tr("收起对照","Hide comparison") :
+    tr("逐轮对照","Compare rounds")+" ("+q.rounds.length+")");
+  if (!expanded) return;
+  const data = D.comparison;
+  showAccuracy(data);
+  put("comparisonNote",tr("顺序为录像 / 模拟玩家 1。录像为指定时刻，模拟取准备结束前。两局的商店与决策独立。生命平均绝对差 ",
+    "Recording / simulated P1. Video samples versus final planning steps from an independent run. Mean absolute HP gap ") +
+    data.hp_mae + " · " + tr("观测重合 ","Overlap ") + data.overlap + "/" + data.observations +
+    (data.pvp_overlap ? " · " + data.pvp_overlap + tr(" 场玩家战斗净掉血 ", " PvP rounds, net HP lost ") +
+      data.pvp_observed_hp_drop + " / " + data.pvp_simulated_hp_drop + tr("，每轮平均绝对差 ", ", mean absolute gap ") +
+      data.pvp_hp_drop_mae : "") +
+    " · " + tr("最终排名 ","Ranks ") + "#" + data.observed_rank + " / #" + data.simulated_rank + "  ");
+  videoLink(add($("comparisonNote"),"a"),q.finish);
+  const head=$("columnHeads"), body=$("observations");
+  head.replaceChildren();
+  body.replaceChildren();
+  const heading=add(head,"tr");
+  const checks=new Map((data.settlement?.rounds??[]).map(r=>[r.round,r]));
+  const titles=[tr("回合","Round"),tr("录像","Video"),"HP",tr("等级","Level"),
+      tr("金币","Gold"),tr("下一次 HP","Next HP")];
+  if (checks.size) titles.push(tr("终局帧","Fight end"),tr("敌方存活","Foes left"),
+    tr("实扣 / 结算 / 独立","HP lost · video / rule / sim"));
+  for (const text of titles) add(heading,"th",text);
+  data.points.forEach(({observed:o,simulated:s,next_hp},i)=>{
+    const line=add(body,"tr");
+    if (i===pos) line.classList.add("current");
+    const b=add(add(line,"td"),"button",o.round);
+    b.disabled=!s;
+    b.onclick=()=>{seat=0;seek(i,-1)};
+    videoLink(add(add(line,"td"),"a"),o.second);
+    for(const [left,right] of [[o.hp,s?.hp],[o.level,s?.level],[o.gold,s?.gold],[next_hp,s?.next_hp]]) {
+      const cell=add(line,"td");
+      add(cell,"b",left??"—");
+      cell.append(" / "+(right??"—"));
+    }
+    if (!checks.size) return;
+    const check=checks.get(o.round);
+    if (!check) {
+      add(line,"td","—").colSpan=3;
+      return;
+    }
+    const jump=add(line,"td");
+    videoLink(add(jump,"a"),o.fight.time);
+    if (o.fight.possible_summons) add(jump,"span",tr(" · 疑似召唤物"," · Possible summon"));
+    add(line,"td",check.survivors+" / "+(s?.survivors??"—"));
+    const delta=add(line,"td");
+    const gap=check.observed_loss != null && check.observed_loss!==check.loss;
+    add(delta,"b",check.observed_loss??"—");
+    add(delta,"span"," / "+check.loss,gap?"bad":"");
+    delta.append(" / "+(s?s.hp-s.next_hp:"—"));
+  });
+}
+$("compare").onclick=()=>{
+  $("comparison").hidden=!$("comparison").hidden;
+  showReference();
+};
+
+function standings(open) {
+  const panel = $("standings");
+  panel.hidden = !open;
+  put("results", open ? tr("收起排名", "Hide standings") : tr("最终排名", "Standings"));
+  panel.replaceChildren();
+  if (!open) return;
+  D.result.placements.forEach((_, i) => {
+    const id = D.result.placements.indexOf(i+1);
+    const final = R[last[id]];
+    const row = final.settlement.find(s=>s.seat===id);
+    const b = add(panel,"button");
+    add(b,"strong","#"+(i+1)+"  "+player(id));
+    add(b,"span",final.label+" · "+row.hp+" HP");
+    b.onclick = () => {
+      seat = id;
+      seek(last[id], -1);
+      if (currentFight()) $("fight").click();
+    };
+  });
+}
+
+function stopMatch() {
+  if (!running) return;
+  running = false;
+  clearTimeout(advanceTimer);
+  updateMatchButton();
+}
+
+function atEnd() {
+  return pos === R.length-1 && inBattle && clock === currentFight()[4][0];
+}
+
+function scheduleMatch() {
+  const wait = inBattle ? clock === currentFight()[4][0] ? 1300 : 1000/D.ticksPerSecond :
+    R[pos].kind === "draft" ? 2500 : 950;
+  advanceTimer = setTimeout(nextMoment, Math.max(32,wait / parseInt($("pace").value,10)));
+}
+
+function nextMoment() {
+  if (!running) return;
+  if (atEnd()) {
+    stopMatch();
+    standings(true);
+    return;
+  }
+  if (inBattle && clock < currentFight()[4][0]) {
+    clock++;
+    drawBattle();
+  } else if (!inBattle && step+1 < R[pos].steps[seat].length) {
+    step++;
+    render();
+  } else if (!inBattle && currentFight()) {
+    inBattle = true;
+    render();
+  } else {
+    if (pos === last[seat]) seat = winner;
+    seek(pos+1);
+  }
+  scheduleMatch();
+}
+
+$("runMatch").onclick = () => {
+  if (running) return stopMatch();
+  pause();
+  stopBattle();
+  standings(false);
+  if (atEnd()) seek(0);
+  running = true;
+  updateMatchButton();
+  scheduleMatch();
+};
+$("results").onclick = () => standings($("standings").hidden);
+document.addEventListener("click", e => {
+  if (!e.target.closest("#runMatch,#pace,.battle .hex")) stopMatch();
+},true);
+document.addEventListener("input",e=>{if(e.target.id!=="pace") stopMatch()},true);
+
 function setup() {
   document.documentElement.lang = lang === "zh" ? "zh-Hans" : "en";
   put("plan", tr("准备", "Planning"));
   put("fight", tr("战斗", "Battle"));
   $("frame").setAttribute("aria-label", tr("战斗进度", "Battle tick"));
   stopBattle();
-  document.title = tr("S19 · 对局复盘", "S19 · Match replay");
+  document.title = "TFT " + (D.patch || "S19") + tr(" · 对局复盘", " · Match replay");
   put("title", document.title);
   put("summary", tr("种子 ", "Seed ") + D.seed + "  ·  " + R.length + tr(" 回合", " rounds") + "  ·  " + D
     .result.decisions + tr(" 次决策", " decisions"));
   $("lang").hidden = !(D.languages.en && D.languages.zh);
   put("lang", tr("English", "中文"));
+  if (D.fullMatch) {
+    if (!$("standings").hidden) standings(true);
+    R.forEach((r,i)=>$("round").options[i].textContent=r.label+" · "+roundName(r));
+  }
   put("rosterLabel", tr("选手视角", "Player view"));
   put("hpLabel", tr("回合初生命值", "Opening HP"));
   put("fightLabel", tr("回合结果", "Round results"));
@@ -636,6 +984,11 @@ $("lang").onclick = () => {
 };
 document.addEventListener("keydown", e => {
   if (e.target.matches("input,select") || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (running && e.code === "Space" && !e.target.closest("button")) {
+    e.preventDefault();
+    return stopMatch();
+  }
+  if (e.key === "ArrowRight" || e.key === "ArrowLeft") stopMatch();
   if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
     e.preventDefault();
     const direction = e.key === "ArrowRight" ? 1 : -1;
@@ -652,3 +1005,5 @@ document.addEventListener("keydown", e => {
 });
 window.addEventListener("resize", timeline);
 setup();
+if (D.reference && location.hash === "#comparison" && $("comparison").hidden) $("compare").click();
+if (D.baseStats && currentFight() && location.hash !== "#plan") $("fight").click();

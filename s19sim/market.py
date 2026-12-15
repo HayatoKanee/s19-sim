@@ -4,7 +4,7 @@ from collections import Counter
 from random import Random
 
 from .player import Player
-from .rules import BY_TIER, GATED, ODDS, OPEN, SHOP, SUPPLY, TIER
+from .rules import BY_TIER, ODDS, SHOP, SUPPLY, TIER
 
 
 class Market:
@@ -16,7 +16,7 @@ class Market:
         for key in player.shop:
             if key is not None:
                 self.stock[key] += 1
-        for key in (set(player.shop) & GATED) - owned:
+        for key in (set(player.shop) & player.gated) - owned:
             player.ignored[key] = min(4, player.ignored.get(key, 0) + 1)
         player.shop = [None] * SHOP
         if leaving:
@@ -26,7 +26,7 @@ class Market:
             player.bench.clear()
 
     def weight(self, key: int, player: Player, held: Counter, unlocked: Counter) -> int:
-        if key in OPEN:
+        if key not in player.gated:
             return 100 * self.stock[key]
         if key not in player.unlocked:
             return 0

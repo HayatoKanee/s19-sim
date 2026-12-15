@@ -29,10 +29,41 @@
       <div id="ticks"></div>
     </div>
   </section>
+  <section id="matchBar" hidden>
+    <button id="runMatch"></button>
+    <select id="pace"><option>1×</option><option>2×</option><option selected>4×</option><option>8×</option><option>16×</option></select>
+    <strong id="roundKind"></strong>
+    <span id="balance"></span>
+    <button id="results"></button>
+  </section>
+  <section id="matchOdds" hidden>
+    <strong id="oddsFor"></strong>
+    <div class="oddsTrack" aria-hidden="true"><i></i><i></i><i></i></div>
+    <span id="oddsWin"></span><span id="oddsDraw"></span><span id="oddsLoss"></span>
+    <span id="oddsCost"></span>
+    <small id="oddsNote"></small>
+  </section>
+  <section id="standings" hidden></section>
+  <section id="reference" hidden>
+    <div class="refHead">
+      <strong id="referenceName"></strong>
+      <span id="recorded"></span>
+      <a id="videoLink" target="_blank" rel="noopener noreferrer"></a>
+      <button id="compare" aria-expanded="false"></button>
+    </div>
+    <div id="comparison" hidden>
+      <div id="accuracy" hidden></div>
+      <p id="comparisonNote"></p>
+      <div class="tableWrap">
+        <table><thead id="columnHeads"></thead><tbody id="observations"></tbody></table>
+      </div>
+    </div>
+  </section>
   <main>
     <section id="stage">
       <div id="decisions">
         <div id="stats"></div>
+        <div id="choices" hidden></div>
         <div class="row section"><h2 id="actionLabel"></h2><small id="phase"></small></div>
         <div id="actions"></div>
         <div id="actionInfo" aria-live="polite"></div>
@@ -45,9 +76,12 @@
       <div id="battlebar" hidden>
         <button id="watch"></button>
         <input type="range" min="0" id="frame">
+        <button id="nextCast" hidden></button>
         <span id="tick"></span>
       </div>
       <div class="units" id="board"></div>
+      <div id="events" hidden></div>
+      <div id="perks" hidden></div>
       <div id="inspector" aria-live="polite"></div>
       <div id="planning">
         <div class="row section" id="bag"></div>

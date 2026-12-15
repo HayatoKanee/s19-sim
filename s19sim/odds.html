@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>对战胜率 · Offline odds</title>
+<style>
+:root{color-scheme:dark;--bg:#141618;--text:#f0f3f4;--sub:#afbbc1;--line:#363c40;--win:#a6e0cc;--loss:#ffada2;--neutral:#aab4c1;--accent:#c6f47c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 "Segoe UI","Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1080px;margin:0 auto;padding:22px clamp(15px,4vw,42px) 54px}
+header,.row,.options{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.row{justify-content:space-between}
+header{border-bottom:1px solid var(--line);padding-bottom:13px}
+#brand{letter-spacing:1px;font-size:14px;color:var(--accent);font-weight:650}
+h1{font-size:clamp(22px,4vw,32px);letter-spacing:-.02em;margin:0}
+.row{margin:22px 0 16px}
+button,select{font:inherit;background:#1e2225;border:1px solid var(--line);border-radius:6px;color:inherit;padding:8px 14px;cursor:pointer;min-height:41px}
+button[aria-pressed=true]{background:#303a28;border-color:#8ca765;color:var(--accent)}
+button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+select{max-width:100%;width:100%;color:#eef2f4}
+.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:24px 0 12px}
+h2{font-size:15px;margin:0;font-weight:500;color:var(--sub)}
+.metric{font-size:clamp(25px,5vw,52px);font-weight:600;letter-spacing:-.04em}
+#win{color:var(--win)}#loss{color:var(--loss)}#draw{color:var(--neutral)}
+#bar{display:flex;height:15px;gap:0;border-radius:4px;overflow:hidden}
+#bar span:first-child{background:var(--win)}#bar span:nth-child(2){background:var(--neutral)}#bar span:last-child{background:var(--loss)}
+small,p{color:var(--sub);font-size:14px;overflow-wrap:anywhere}
+dl{display:grid;grid-template-columns:repeat(4,1fr);gap:20px 12px;padding:22px 0;margin:26px 0 22px;border-block:1px solid var(--line)}
+dt{font-size:14px;color:var(--sub)}dd{font-size:clamp(18px,2.35vw,23px);margin:4px 0 0}
+#note{padding-left:14px;border-left:2px solid var(--accent)}
+#note p{margin:6px 0;line-height:1.7}
+#list{margin-top:26px;display:grid;gap:5px}
+#list button{display:grid;grid-template-columns:minmax(0,1fr) 26% 70px;gap:10px;align-items:center;text-align:left}
+#list b{overflow-wrap:anywhere;font-weight:500}
+#list em{font-style:normal;text-align:right}
+.track{background:#3b4046;border-radius:2px;overflow:hidden}
+.track i{display:block;height:6px;background:var(--win)}
+@media(max-width:620px){dl{grid-template-columns:repeat(2,1fr)}.options{width:100%}.options button{flex:1}button,select{padding:8px 10px}.metrics{gap:6px}#list button{grid-template-columns:minmax(0,1fr) 15% 60px}small,p,dt{font-size:13px}}
+</style>
+</head>
+<body>
+<main>
+  <header><div id="brand"></div><button id="lang"></button></header>
+  <div class="row"><h1 id="title"></h1><div class="options"><button id="left"></button><button id="right"></button></div></div>
+  <select id="case"></select>
+  <section class="metrics" aria-live="polite">
+    <div><h2 id="winTitle"></h2><div class="metric" id="win"></div><small id="winN"></small></div>
+    <div><h2 id="drawTitle"></h2><div class="metric" id="draw"></div><small id="drawN"></small></div>
+    <div><h2 id="lossTitle"></h2><div class="metric" id="loss"></div><small id="lossN"></small></div>
+  </section>
+  <div id="bar" aria-hidden="true"><span></span><span></span><span></span></div>
+  <dl id="summary"></dl>
+  <section id="note"></section>
+  <div id="list"></div>
+</main>
+<script id="data" type="application/json">__FORECAST__</script>
+<script>
+"use strict";
+const el=id=>document.getElementById(id), set=(id,s)=>el(id).textContent=s;
+const info=JSON.parse(el("data").textContent), rows=info.cases;
+let zh=true, side=rows[0].side, idx=0;
+const tr=(cn,en)=>zh?cn:en;
+const pct=n=>(100*n).toFixed(2)+"%";
+const label=(r,i)=>{
+  const name=(r.id || tr("开局","Opening"));
+  const title=name.endsWith("-"+r.round)?name.slice(0,-r.round.length-1):name;
+  return String(i+1).padStart(2,"0")+"　"+title+"　·　"+r.round;
+};
+function add(parent,tag,text){
+  const n=document.createElement(tag);
+  if(text!==undefined)n.textContent=text;
+  parent.append(n);return n;
+}
+function render(){
+  const r=rows[idx],same=side===r.side;
+  document.documentElement.lang=zh?"zh-CN":"en";
+  set("lang",tr("English","中文"));
+  set("brand","TFT　"+info.patch+"　/　"+tr("离线分析","OFFLINE ANALYSIS"));
+  set("title",tr("模拟胜率","Simulated odds"));
+  set("left",tr("我在左侧","I am on the left"));set("right",tr("我在右侧","I am on the right"));
+  for(const s of ["left","right"])el(s).setAttribute("aria-pressed",side===s);
+  const select=el("case");
+  select.setAttribute("aria-label",tr("选择开局","Choose opening"));
+  select.replaceChildren();
+  rows.forEach((x,i)=>add(select,"option",label(x,i)).value=String(i));
+  select.selectedIndex=idx;
+  const parts=[["win",tr("胜","Win"),same?r.wins:r.losses],["draw",tr("平","Draw"),r.draws],["loss",tr("负","Loss"),same?r.losses:r.wins]];
+  parts.forEach(([id,name,n],i)=>{
+    set(id+"Title",name);set(id,pct(n/r.seeds));set(id+"N",n.toLocaleString()+" / "+r.seeds.toLocaleString());
+    el("bar").children[i].style.width=(100*n/r.seeds)+"%";
+  });
+  const interval=same?r.win_mc95:r.opponent_win_mc95;
+  const list=el("summary");list.replaceChildren();
+  const fields=[
+    [tr("预计我方掉血","Your expected HP loss"),(same?r.expected_hp_loss:r.expected_opponent_hp_loss).toFixed(2)],
+    [tr("预计对方掉血","Rival expected HP loss"),(same?r.expected_opponent_hp_loss:r.expected_hp_loss).toFixed(2)],
+    [tr("平均战斗时长","Mean duration"),r.seconds_mean.toFixed(2)+tr(" 秒"," s")],
+    [tr("胜率抽样区间 · 95%","Win interval · 95%"),interval.map(pct).join("–")]
+  ];
+  fields.forEach(([k,v])=>{const box=add(list,"div");add(box,"dt",k);add(box,"dd",v)});
+  const note=el("note");note.replaceChildren();
+  add(note,"p",tr("固定双方开局，多次改变随机种子。区间只反映抽样波动，阵容识别、未知强化和模型误差都可能改变真实胜率。","These draws vary only the seed. The interval excludes lineup errors, unknown perks and model error. Real odds may differ."));
+  for(const txt of r.limitations)add(note,"p",tr("原始标注　","Source note · ")+txt);
+  for(const [keys,msg] of [[r.projection_keys,tr("技能近似估算","Estimated abilities")],[r.role_fallback_keys,tr("使用职业通用值","Role fallback")],[r.four_star_attack_spell_fallback_keys,tr("四星攻击和技能暂用三星值","Four-star attack and abilities use three-star values")]]){
+    if(keys.length)add(note,"p",msg+"　"+keys.map(k=>"#"+k).join(" · "));
+  }
+  const all=el("list");all.replaceChildren();
+  if(rows.length>1){
+    add(all,"h2",tr("各开局的我方胜率","Your win rate by opening"));
+    rows.forEach((x,i)=>{
+      const b=add(all,"button"),prob=side===x.side?x.win_rate:x.loss_rate;
+      b.setAttribute("aria-pressed",idx===i);
+      add(b,"b",label(x,i));const line=add(b,"div");line.className="track";
+      add(line,"i").style.width=(100*prob)+"%";add(b,"em",pct(prob));
+      b.onclick=()=>{idx=i;render();el("case").focus()};
+    });
+  }
+}
+el("case").onchange=e=>{idx=e.target.selectedIndex;render()};
+el("lang").onclick=()=>{zh=!zh;render()};
+for(const s of ["left","right"])el(s).onclick=()=>{side=s;render()};
+render();
+</script>
+</body>
+</html>

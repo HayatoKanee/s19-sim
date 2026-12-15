@@ -4,12 +4,28 @@ import json
 from importlib.resources import files
 from pathlib import Path
 
+from . import duel, refined
+from .baseline import CLIENT, target_fields
 from .catalog import _load, audit, digest
 from .episodes import replay
-from .formation import RECIPES
+from .formation import RECIPES, Piece
 from .groups import GROUPS
-from .player import ACTIONS, TACTICAL_ACTIONS
-from .rules import COST, SEATS, TACTICAL, XP
+from .odds import matchup_counts, matchup_odds
+from .player import ACTIONS, MATCH_ACTIONS, TACTICAL_ACTIONS
+from .reference import compare, read_reference
+from .rules import (
+    BOARD_PROFILES,
+    COST,
+    MATCH_PROFILES,
+    REFINED_PROFILES,
+    ROLE_PROFILES,
+    SEATS,
+    TACTICAL_V2,
+    damage_schedule,
+    thresholds,
+)
+from .skirmish import OVERTIME, TICKS_PER_SECOND
+from .stats import CLIENT_TABLE, TABLE
 
 # Indices into the audited, sorted external trait ID list. Ordered as groups.GROUPS.
 TRAIT_IDS = (
@@ -74,7 +90,26 @@ def languages(data: Path | None) -> dict:
     return packs
 
 
-def build_report(source: Path, data: Path | None = None, start: str | None = None) -> dict:
+def _matchup_rows(row: dict, stage: int, seeds: int) -> dict:
+    """Only use pairings, initial pieces and chosen perks. Do not use combat results."""
+    result = {}
+    for a, b, ghost, _, detail in row["fights"]:
+        teams = [
+            tuple(Piece(key, stars, cell, tuple(items)) for (key, stars, cell, items), _, _ in team)
+            for team in detail[1:3]
+        ]
+        perks = tuple(row["steps"][seat][-1]["phase"]["perks"] for seat in (a, b))
+        counts = matchup_counts(*teams, stage, seeds, perks)
+        base = damage_schedule(CLIENT)[stage]
+        result[a] = {"opponent": b, "ghost": ghost, **matchup_odds(counts, base)}
+        if not ghost:
+            result[b] = {"opponent": a, "ghost": False, **matchup_odds(counts, base, side="right")}
+    return result
+
+
+def build_report(
+    source: Path, data: Path | None = None, start: str | None = None, *, odds_seeds: int = 0
+) -> dict:
     rounds = {}
 
     def collect(turn: dict) -> None:
@@ -103,11 +138,18 @@ def build_report(source: Path, data: Path | None = None, start: str | None = Non
             }
             if "bag" in obs:
                 step["bag"] = obs["bag"]
+            if "phase" in obs:
+                step["phase"] = obs["phase"]
+                current["kind"] = obs["phase"]["kind"]
+                if current["kind"] == "draft":
+                    current.setdefault("order", []).append(obs["seat"])
             step["action"] = sample["action"]
             step["choices"] = len(obs["legal"])
             current["steps"][obs["seat"]].append(step)
         if turn["fights"]:
             current["fights"] = turn["fights"]
+        if "settlement" in turn:
+            current["settlement"] = turn["settlement"]
 
     with source.open(encoding="utf-8") as f:
         header = json.loads(f.readline())
@@ -117,9 +159,31 @@ def build_report(source: Path, data: Path | None = None, start: str | None = Non
         result = replay(f, on_turn=collect)
     if start is not None and start not in rounds:
         raise ValueError(f"round {start} is not in this match")
+    if type(odds_seeds) is not int or odds_seeds < 0:
+        raise ValueError("odds seeds must be nonnegative")
+    if odds_seeds:
+        if profile != CLIENT:
+            raise ValueError("replay odds require the current client profile")
+        for label, row in rounds.items():
+            if row.get("kind") == "pvp":
+                row["odds"] = _matchup_rows(row, int(label.split("-")[0]), odds_seeds)
     return {
         "profile": profile,
-        "tactical": profile == TACTICAL,
+        **target_fields(profile),
+        "compact": header.get("frames") is False,
+        "tactical": profile in BOARD_PROFILES,
+        "baseStats": CLIENT_TABLE
+        if profile == CLIENT
+        else TABLE
+        if profile in (TACTICAL_V2, *MATCH_PROFILES)
+        else None,
+        "fullMatch": profile in MATCH_PROFILES,
+        "ticksPerSecond": duel.HZ if profile in ROLE_PROFILES else TICKS_PER_SECOND,
+        "overtime": refined.OVERTIME
+        if profile in REFINED_PROFILES
+        else duel.OVERTIME
+        if profile in ROLE_PROFILES
+        else OVERTIME,
         "recipes": RECIPES,
         "seed": seed,
         "result": result._asdict(),
@@ -127,8 +191,12 @@ def build_report(source: Path, data: Path | None = None, start: str | None = Non
         "rounds": [{"label": label, **row} for label, row in rounds.items()],
         "languages": languages(data),
         "cost": COST,
-        "xp": XP,
-        "actions": TACTICAL_ACTIONS if profile == TACTICAL else ACTIONS,
+        "xp": thresholds(profile),
+        "actions": MATCH_ACTIONS
+        if profile in MATCH_PROFILES
+        else TACTICAL_ACTIONS
+        if profile in BOARD_PROFILES
+        else ACTIONS,
         "groups": [sorted(group) for group in GROUPS],
     }
 
@@ -144,10 +212,25 @@ def render(payload: dict) -> str:
 
 
 def export_view(
-    source: Path, destination: Path, data: Path | None = None, start: str | None = None
+    source: Path,
+    destination: Path,
+    data: Path | None = None,
+    start: str | None = None,
+    reference: Path | None = None,
+    *,
+    odds_seeds: int = 0,
 ) -> None:
     if destination.suffix.lower() != ".html":
         raise ValueError("output must be a new .html file")
-    html = render(build_report(source, data, start))
+    payload = build_report(source, data, start, odds_seeds=odds_seeds)
+    if payload["compact"] and payload["tactical"]:
+        raise ValueError("compact traces omit combat frames, use replay or compare")
+    if reference is not None:
+        observed = read_reference(reference)
+        if not payload["fullMatch"]:
+            raise ValueError("video reference requires a full match")
+        payload["reference"] = observed
+        payload["comparison"] = compare(payload, observed)
+    html = render(payload)
     with destination.open("x", encoding="utf-8") as f:
         f.write(html)

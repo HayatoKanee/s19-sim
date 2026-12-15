@@ -54,14 +54,19 @@ class Battle(NamedTuple):
     frames: tuple[tuple[tuple[int, int, int], ...], ...]
 
 
-def spawn(piece: Piece, right: bool, links: int) -> Fighter:
-    level = (100, 165, 270)[piece.stars - 1] * (9 + COST[piece.key])
-    front = piece.key in FRONT
-    back = piece.key in BACK
+def item_buffs(piece: Piece) -> list[int]:
     buffs = [0] * 4
     for item in piece.items:
         for part in RECIPES[item]:
             buffs[part] += 5 if len(RECIPES[item]) == 2 else 4
+    return buffs
+
+
+def spawn(piece: Piece, right: bool, links: int) -> Fighter:
+    level = (100, 165, 270)[piece.stars - 1] * (9 + COST[piece.key])
+    front = piece.key in FRONT
+    back = piece.key in BACK
+    buffs = item_buffs(piece)
     return Fighter(
         CELLS - 1 - piece.cell if right else CELLS + piece.cell,
         level * (125 if front else 90 if back else 100) // 100 + 40 * buffs[VITALITY],
@@ -117,18 +122,24 @@ def _tick(teams: tuple[list[Fighter], list[Fighter]], rng: Random) -> None:
 
 
 def battle(
-    left: tuple[Piece, ...], right: tuple[Piece, ...], stage: int, rng: Random
+    left: tuple[Piece, ...],
+    right: tuple[Piece, ...],
+    stage: int,
+    rng: Random,
+    *,
+    capture_frames: bool = True,
 ) -> tuple[int, Battle]:
     teams = _team(left, False), _team(right, True)
 
     def snapshot():
         return tuple((f.cell, f.hp, f.dealt) for team in teams for f in team)
 
-    frames = [snapshot()]
+    frames = [snapshot()] if capture_frames else []
     ticks = 0
     while ticks < LIMIT and all(any(f.hp for f in team) for team in teams):
         _tick(teams, rng)
-        frames.append(snapshot())
+        if capture_frames:
+            frames.append(snapshot())
         ticks += 1
     diff = sum(f.hp for f in teams[0]) - sum(f.hp for f in teams[1])
     winner = 0 if diff > 0 else 1 if diff < 0 else rng.randrange(2)

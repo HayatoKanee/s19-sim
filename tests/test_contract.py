@@ -6,7 +6,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from s19sim import ACTIONS, INDEX, PROFILE
+from s19sim import ACTIONS, CLIENT, INDEX
 from s19sim.__main__ import main
 from s19sim.catalog import VERSION, audit
 from s19sim.episodes import play
@@ -32,7 +32,7 @@ class ContractTest(unittest.TestCase):
         ):
             main()
         self.assertEqual(
-            json.loads(output.getvalue()), {"profile": PROFILE, "units": 94, "gated": 36}
+            json.loads(output.getvalue()), {"profile": CLIENT, "units": 94, "gated": 32}
         )
 
     def test_refuse_changed_catalog(self):

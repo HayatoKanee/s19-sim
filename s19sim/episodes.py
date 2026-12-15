@@ -4,10 +4,11 @@ import json
 from collections.abc import Callable, Sequence
 from typing import NamedTuple, TextIO
 
+from .baseline import target_fields
 from .game import Game
 from .player import Observation
 from .policies import Policy
-from .rules import PROFILE, SEATS, TACTICAL
+from .rules import MATCH_PROFILES, PROFILE, SEATS, TACTICAL, TACTICAL_V2
 
 SCHEMA = "s19sim/1"
 
@@ -25,21 +26,36 @@ def _pack(row: dict) -> str:
 
 def _row(obs: Observation, action: int) -> dict:
     row = obs._asdict()
+    if obs.phase is None:
+        del row["phase"]
+    else:
+        row["phase"] = obs.phase._asdict()
+    if obs.progress is None:
+        del row["progress"]
+    else:
+        row["progress"] = obs.progress._asdict()
     if obs.bag is None:
         del row["bag"]
     return {"observation": row, "action": action}
 
 
-def _header(seed: int, profile: str) -> dict:
+def _header(seed: int, profile: str, compact: bool = False) -> dict:
     return {
-        "schema": "s19sim/2" if profile == TACTICAL else SCHEMA,
+        "schema": "s19sim/4"
+        if profile in MATCH_PROFILES
+        else {TACTICAL: "s19sim/2", TACTICAL_V2: "s19sim/3"}.get(profile, SCHEMA),
         "profile": profile,
+        **target_fields(profile),
         "seed": seed,
+        **({"frames": False} if compact else {}),
     }
 
 
-def _turn(samples: list, fights: tuple) -> dict:
-    return {"samples": samples, "fights": fights}
+def _turn(samples: list, fights: tuple, game: Game) -> dict:
+    record = {"samples": samples, "fights": fights}
+    if game.settlement is not None:
+        record["settlement"] = game.settlement
+    return record
 
 
 def _result(game: Game, decisions: int, capped: int) -> Result:
@@ -53,13 +69,14 @@ def play(
     trace: TextIO | None = None,
     check: bool = False,
     profile: str = PROFILE,
+    compact: bool = False,
 ) -> Result:
     if len(policies) != SEATS:
         raise ValueError("expected eight policies")
-    game = Game(seed, profile=profile)
+    game = Game(seed, profile=profile, capture_frames=trace is not None and not compact)
     decisions = capped = 0
     if trace is not None:
-        print(_pack(_header(seed, profile)), file=trace)
+        print(_pack(_header(seed, profile, compact)), file=trace)
     while not game.done:
         samples, actions = [], {}
         for seat in game.ready:
@@ -74,7 +91,7 @@ def play(
         if check:
             game.check()
         if trace is not None:
-            print(_pack(_turn(samples, fights)), file=trace)
+            print(_pack(_turn(samples, fights, game)), file=trace)
     result = _result(game, decisions, capped)
     if trace is not None:
         print(_pack(result._asdict()), file=trace)
@@ -86,9 +103,10 @@ def replay(trace: TextIO, *, on_turn: Callable[[dict], None] | None = None) -> R
     header = json.loads(trace.readline())
     seed = header["seed"]
     profile = header["profile"]
-    if type(seed) is not int or header != _header(seed, profile):
+    compact = header.get("frames") is False
+    if type(seed) is not int or header != _header(seed, profile, compact):
         raise ValueError("unsupported trace header")
-    game = Game(seed, profile=profile)
+    game = Game(seed, profile=profile, capture_frames=not compact)
     decisions = capped = 0
     line = 1
     while not game.done:
@@ -104,7 +122,7 @@ def replay(trace: TextIO, *, on_turn: Callable[[dict], None] | None = None) -> R
         fights = game.step(actions)
         game.check()
         decisions += len(actions)
-        if _pack(recorded) != _pack(_turn(samples, fights)):
+        if _pack(recorded) != _pack(_turn(samples, fights, game)):
             raise ValueError(f"replay mismatch at line {line}")
         if on_turn is not None:
             on_turn(recorded)
