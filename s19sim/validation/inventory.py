@@ -16,13 +16,13 @@ def _locate(job):
     from .capture import locate, suggest
 
     cv.setNumThreads(1)
-    src, templates, reader, seconds, digits = job
+    src, templates, reader, seconds, digits, compact = job
     path = Path(src["path"])
-    scan = locate(path, templates, seconds or src["seconds"] + 1)
+    scan = locate(path, templates, seconds or src["seconds"] + 1, compact=compact)
     if digits:
         from .clockcheck import qualify
 
-        qualify(src, scan["candidates"], templates, digits)
+        qualify(src, scan["candidates"], templates, digits, compact=compact)
     suggest(path, reader, [c for c in scan["candidates"] if eligible(c)])
     return src["game"], scan
 
@@ -34,12 +34,14 @@ def _batch(fn, jobs, workers):
         return list(pool.map(fn, jobs))
 
 
-def scan(registry, seconds=0, workers=1):
+def scan(registry, seconds=0, workers=1, *, compact_clock=False):
     from .capture import reference
 
     require(workers > 0 and seconds >= 0, "Invalid scan limits")
-    verify_files(registry)
     ref = registry["reference"]
+    if compact_clock:
+        require("30" in ref.get("clock_frames", {}), "Compact clock needs a 30-second reference")
+    verify_files(registry)
     templates, reader = reference(Path(ref["path"]), ref)
     # A donor may end at 6-3. Both digits can still be read from earlier rounds.
     for label in ("6-5", "6-6"):
@@ -52,9 +54,14 @@ def scan(registry, seconds=0, workers=1):
     if ref.get("clock_frames"):
         from .clockcheck import clocks
 
-        digits = clocks(Path(ref["path"]), ref["clock_frames"])
-    jobs = [(src, templates, reader, seconds, digits) for src in registry["recordings"]]
-    return {"registry_sha256": digest(registry), "games": dict(_batch(_locate, jobs, workers))}
+        digits = clocks(Path(ref["path"]), ref["clock_frames"], compact=compact_clock)
+    jobs = [
+        (src, templates, reader, seconds, digits, compact_clock) for src in registry["recordings"]
+    ]
+    result = {"registry_sha256": digest(registry), "games": dict(_batch(_locate, jobs, workers))}
+    if compact_clock:
+        result["clock_profile"] = "compact"
+    return result
 
 
 def inventory(registry, scans, dest, workers=1):

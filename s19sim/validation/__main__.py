@@ -42,6 +42,11 @@ def parser():
     sc.add_argument(
         "--seconds", type=int, default=0, help="Scan a prefix only, default full recording"
     )
+    sc.add_argument(
+        "--compact-clock",
+        action="store_true",
+        help="Match compact time digits using the setup slope and two 30-second readings",
+    )
     select = command(
         "select-lobby", "Keep one clock-confirmed lobby per upload", "registry", "scans", "out"
     )
@@ -214,7 +219,15 @@ def main(argv=None):
         if op == "register":
             save(args.out, register(read(args.config), args.config.resolve().parent))
         elif op == "scan":
-            save(args.out, scan(read(args.registry), args.seconds, args.workers))
+            save(
+                args.out,
+                scan(
+                    read(args.registry),
+                    args.seconds,
+                    args.workers,
+                    compact_clock=args.compact_clock,
+                ),
+            )
         elif op == "select-lobby":
             from .lobbies import select_lobby
 

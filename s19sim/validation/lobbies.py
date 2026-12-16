@@ -81,6 +81,7 @@ def select_lobby(registry, scans, number):
         selected[game] = _select(scan, number)
     return {
         "registry_sha256": scans["registry_sha256"],
+        **({"clock_profile": scans["clock_profile"]} if "clock_profile" in scans else {}),
         "selection": {"number": number, "source_scans_sha256": digest(scans)},
         "games": selected,
     }

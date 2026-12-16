@@ -141,3 +141,12 @@ This additional check uses the same four qualified clocks. The before and after 
 All four HP changes agreed with the ordinary-unit counts. Counting the visible summons as well would overstate the two B losses by one each. This finding concerns two examples of the same summon and does not resolve all summon rules or the earlier G3 discrepancies.
 
 The original end-bar reader missed one 3-pixel HP bar in A 3-1. It disappeared for five samples and then returned in place. The revised reader adds a review flag for intermittent bars supported across a gap. Reprocessing 120 stored windows changed two candidate lists. A 3-1 went from three to four bars and the previous G5 4-2 went from two to three. Both additional bars were visible in the recordings. The remaining 118 outputs were unchanged. Re-reading A 3-1 preserved the original meter timeline, counts and timing hint. The scores above use the original review.
+
+
+### Follow-up on timer failures
+
+After the exclusions above, we added an optional [compact timer reader](validation.md#compact-timer-digits). Its design used C's timer, so this is a diagnostic. A full rescan kept the same 61 and 64 round/frame pairs for A and B and located 49 candidate resets in C. At 1.5 and 2.5 seconds after each of those 49 starts, the separate timer reads were 29 and 28. This checks the countdown on the same HUD. Missed rounds and unit identities require separate review.
+
+The second observed lobby in C now has candidate starts at frames 182822 and 211148. Recognition returned 6 of 10 and 5 of 14 unit keys, respectively. We left both openings unscored and kept the original six-case protocol intact.
+
+The 60 fps recheck on A 3-1 found the first visible mana jump near left cell 27 between 283 and 300 ms. The next three appeared at about 1.60, 2.93 and 4.27 s. Applying one time shift to every unit had mixed results on the earlier seven fights. With a ±500 ms search, leaving out one game at a time changed the joint HP and mana error from 11.92 to 11.90 points for client and from 11.53 to 11.56 for season. We kept the original clock origin.

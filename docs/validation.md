@@ -48,6 +48,10 @@ The scanner samples the clock at 5 Hz and refines resets to a source frame. With
 
 Resolve each opening row as `[unit key, stars, starting cell]` in [board coordinates](combat.md#isolated-fights). Review both sides, duplicated or missing cells, stars, equipment and identities from pre-fight frames. The tool leaves unknown IDs and ambiguous cells null. Record unsupported or uncertain inputs in `limitations`. When the board is unreadable, move its game and round into `excluded` with a reason before forecasting. Never tune a starting board to its outcome.
 
+### Compact timer digits
+
+For uploads with a smaller timer font, use `python -m s19sim.validation scan local/sources.json local/compact.json --compact-clock --workers 3`. This opt-in profile matches the digits without the adjacent icon and adds an 86% template scale. Include a `"30"` entry in the donor's `clock_frames`. The reader requires a matching prior stage at 0.89 or higher, at least two fast setup steps and two readings of 30 at 0.80 or higher. The smaller crop can miss a start with a clipped countdown. Use the same scan throughout a study and record the profile before inspecting outcomes.
+
 ### Long recordings
 
 Choose a lobby number before looking at the outcomes. A multi-game upload still represents one source. Use a complete scan with `clock_frames` and stage templates covering stage 2, stage 4 and all later target rounds. Retain the raw scan.

@@ -85,14 +85,16 @@ def reference(path, config):
     return stages, Reader(badges)
 
 
-def classify(patch, templates):
+def classify(patch, templates, *, compact=False):
+    scales = (0.83, 0.86, 0.875, 0.9, 0.94, 1.0) if compact else (0.83, 0.875, 0.9, 0.94, 1.0)
+
     def score(t):
         # Different UI languages and font settings slightly resize the digits.
         return max(
             float(
                 cv.matchTemplate(patch, cv.resize(t, (0, 0), fx=s, fy=s), cv.TM_CCOEFF_NORMED).max()
             )
-            for s in (0.83, 0.875, 0.9, 0.94, 1.0)
+            for s in scales
         )
 
     scores = sorted(((score(t), label) for label, t in templates.items()), reverse=True)
@@ -126,7 +128,7 @@ def resets(trace, fps):
         }
 
 
-def locate(path, templates, seconds=540):
+def locate(path, templates, seconds=540, *, compact=False):
     """Locate candidates using only the top 52 rows, then refine to a source frame."""
     with video(path) as (cap, fps, n):
         limit = min(n, round(seconds * fps))
@@ -135,7 +137,9 @@ def locate(path, templates, seconds=540):
             width = progress(im)
             stage = ("", 0.0, 0.0)
             if width >= 399 and trace and trace[-1][1] <= 140:
-                stage = classify(cv.cvtColor(im[2:34, 748:827], cv.COLOR_BGR2GRAY), templates)
+                stage = classify(
+                    cv.cvtColor(im[2:34, 748:827], cv.COLOR_BGR2GRAY), templates, compact=compact
+                )
             trace.append((f, width, *stage))
         results = []
         for rec in resets(trace, fps):
