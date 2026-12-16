@@ -60,6 +60,9 @@ def main() -> None:
     view.add_argument("path", type=Path, help="one complete JSONL episode")
     view.add_argument("--out", type=Path, required=True, help="new HTML file")
     view.add_argument("--data", type=Path, help="local metadata folder with en_US and/or zh_CN")
+    view.add_argument(
+        "--portraits", type=Path, help="embed a local PNG, JPEG or WebP portrait directory"
+    )
     view.add_argument("--round", dest="start", help="open on a specific round, e.g. 4-2")
     view.add_argument("--reference", type=Path, help="optional measured reference JSON")
     view.add_argument(
@@ -160,6 +163,7 @@ def main() -> None:
                 args.start,
                 args.reference,
                 odds_seeds=args.odds_seeds,
+                portrait_dir=args.portraits,
             )
             print(args.out.resolve())
         elif args.command == "measure":

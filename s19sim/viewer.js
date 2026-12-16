@@ -29,6 +29,90 @@ function draw(svg, tag, attrs) {
   for (const [key, val] of Object.entries(attrs)) node.setAttribute(key, val);
   svg.append(node);
 }
+// A stable mark for each numeric key, shared by the field, inventory and totals.
+// Shapes are original silhouettes. They do not encode cost, class or strength.
+const crests = [
+  // Owl
+  ["M2 5l9 4 5-3 5 3 9-4-2 16-12 9L4 21z",
+   "M5 12l10 3-3 7-6-3zm22 0-10 3 3 7 6-3z",
+   "M8 15l4 1-1 3-3-1zm16 0-4 1 1 3 3-1zm-10 6h4l-2 5z"],
+  // Crown
+  ["M3 8l8 5 5-11 5 11 8-5-3 17-10 4-10-4z",
+   "M6 16l10 3 10-3-2 7-8 3-8-3z",
+   "M9 19l5 2v2l-5-2zm14 0-5 2v2l5-2zM16 8l2 5-2 3-2-3z"],
+  // Falcon
+  ["M1 4l12 5 3-4 3 4 12-5-5 10 4-1-8 11-6 6-6-6-8-11 4 1z",
+   "M6 11l10 5 10-5-5 9-5-1-5 1z",
+   "M9 14l4 2-1 2zm14 0-4 2 1 2zm-7 3 3 5-3 5-3-5z"],
+  // Stag
+  ["M2 2l5 7 1-6 3 9 5-3 5 3 3-9 1 6 5-7-1 10-6 4-1 8-6 6-6-6-1-8-6-4z",
+   "M8 14l8 4 8-4-5 8h-6z",
+   "M10 17l4 2-1 2zm12 0-4 2 1 2zm-8 7h4l-2 3z"],
+  // Beetle
+  ["M14 3h4v5l5-3-2 7 6 2 2 8-8 6-5 2-5-2-8-6 2-8 6-2-2-7 5 3z",
+   "M7 14l9-4 9 4-2 6-6 2v7h-2v-7l-6-2z",
+   "M9 14l5 2v3l-4-2zm14 0-5 2v3l4-2z"],
+  // Lynx
+  ["M4 2l9 7h6l9-7-1 13 3 7-8 2-6 6-6-6-8-2 3-7z",
+   "M7 9l5 4-5-1zm18 0-5 4 5-1zM5 14l11 4 11-4-6 8-5-2-5 2z",
+   "M9 17l5 2-2 1zm14 0-5 2 2 1zm-10 6h6l-3 3z"],
+  // Sentinel
+  ["M15 2h2l3 4 7 3 2 13-9 7-4-3-4 3-9-7L5 9l7-3z",
+   "M6 13h20l-2 5-5 1-3 7-3-7-5-1z",
+   "M8 15h6v2H9zm16 0h-6v2h5zM16 5l2 4-2 4-2-4z"],
+  // Ram
+  ["M2 19V9l6-6 8 6 8-6 6 6v10l-5 3 1-11-4 1 1 9-7 9-7-9 1-9-4-1 1 11z",
+   "M8 14l8 3 8-3-3 7-5 1-5-1z",
+   "M10 16l4 2-1 2zm12 0-4 2 1 2zm-8 7h4l-2 4z"],
+  // Moth
+  ["M1 4l11 4 4 6 4-6 11-4-2 13-6 2 5 4-8 6-4-7-4 7-8-6 5-4-6-2z",
+   "M4 8l7 3 3 7-8-3zm24 0-7 3-3 7 8-3zM16 15l2 4-2 9-2-9z",
+   "M6 10l4 2 1 3-4-2zm20 0-4 2-1 3 4-2zM16 3l2 4-2 4-2-4z"],
+  // Rook
+  ["M4 3h5v5h4V3h6v5h4V3h5v11l-4 4 3 10H5l3-10-4-4z",
+   "M6 12h20l-4 5H10zm5 7h10l2 6H9z",
+   "M10 13h4v2h-4zm8 0h4v2h-4zm-3 7h2v6h-2z"],
+  // Flame
+  ["M8 6l2 9 9-14 1 12 7-6 2 12-5 8-8 3-8-3-5-8z",
+   "M7 15l9 4 9-4-2 8-7 4-7-4z",
+   "M10 19l4 2v2l-4-2zm12 0-4 2v2l4-2z"],
+  // Shell
+  ["M2 13l7-8 7-3 7 3 7 8-3 11-11 6-11-6z",
+   "M4 14l8-5 4 4 4-4 8 5-4 9-8 3-8-3z",
+   "M8 15l5 1v4l-4-1zm16 0-5 1v4l4-1zm-8-9 2 3-2 2-2-2z"]
+];
+const tints = ["#f1b460", "#82cdff", "#c6a0ff", "#e782a9", "#6bd7b9", "#e2d57e", "#ff9473", "#89a8ff"];
+
+function crest(parent, key) {
+  // 35 is coprime to 96, so the first 94 keys have distinct shape/color pairs.
+  const id = (key * 35) % (crests.length * tints.length);
+  const index = Math.floor(id / tints.length);
+  const [shape, face, eyes] = crests[index];
+  const color = tints[(id + index * 3) % tints.length];
+  const svg = vector(parent, "0 0 32 32", 32);
+  draw(svg, "path", {d: shape, fill: color});
+  draw(svg, "path", {d: face, fill: "#172023"});
+  draw(svg, "path", {d: eyes, fill: "#faf5df"});
+}
+
+function portrait(parent, key, shop = false) {
+  const slot = add(parent, "span", undefined, "portrait");
+  slot.setAttribute("aria-hidden", "true");
+  const pack = D.portraits;
+  const wide = shop && pack?.shop?.[key];
+  const src = wide || pack?.icon?.[key];
+  if (!src) return crest(slot, key);
+  if (wide) slot.classList.add("wide");
+  const img = add(slot, "img");
+  img.alt = "";
+  img.onerror = () => {
+    img.remove();
+    slot.classList.remove("wide");
+    crest(slot, key);
+  };
+  img.src = src;
+}
+
 const paths = {
   prev: "M18 5l-7 7 7 7 M6 5v14",
   next: "M6 5l7 7-7 7 M18 5v14",
@@ -270,6 +354,7 @@ function putPiece(tile, piece, status) {
   tile.classList.add("filled", "c" + D.cost[key]);
   if (status?.foe) tile.classList.add("foe");
   const slot = add(tile, "span", undefined, "token");
+  portrait(slot, key);
   const rank = add(slot, "span", undefined, "rank");
   for (let n = 0; n < stars; n++) draw(vector(rank, "0 0 20 20", 10), "path", {
     d: "M10 0 L13 6 20 8 15 12 16 19 10 16 4 19 5 12 0 8 7 6Z",
@@ -286,7 +371,8 @@ function putPiece(tile, piece, status) {
     if (status.shield) tile.classList.add("shielded");
     if (isCast(status.action)) tile.classList.add("casting");
     if (status.action) tile.dataset.actor = status.actor;
-  } else gear(slot, items);
+  }
+  gear(slot, items);
   tile.title = coordinate(status?.cell ?? piece[2]) + " · " + describePiece(piece);
   if (status) tile.title += " · " + status.hp + " HP · " + status.dealt + tr(" 伤害", " damage");
   if (status?.action) {
@@ -374,8 +460,48 @@ function exitBattle() {
   clock = 0;
 }
 
+function showTeams(a, b, ghost, damage, split, initial, snapshot, finished) {
+  const rival = seat === a ? b : a;
+  const name = id => player(id) + (ghost && id === b ? tr(" 镜像", " ghost") : "");
+  const panel = $("duelScore");
+  panel.replaceChildren();
+  function team(id) {
+    const block = add(panel, "div", undefined, id === seat ? "allies" : "opponents");
+    const head = add(block, "div", undefined, "teamRow");
+    let alive = 0, count = 0, hp = 0, start = 0;
+    snapshot.forEach((row, i) => {
+      if ((i < split ? a : b) !== id) return;
+      count++;
+      alive += Number(row[1] > 0);
+      hp += row[1];
+      start += initial[i][1];
+    });
+    add(head, "b", name(id));
+    const total = alive + "/" + count;
+    add(head, "span", total + tr(" 存活", " alive"));
+    const percent = start ? Math.min(100, 100 * hp / start) : 0;
+    const bar = add(block, "div", undefined, "bar");
+    add(bar, "span").style.width = percent + "%";
+    block.title = tr("棋子总生命值 ", "Team HP ") + hp + " / " + start + tr("，不含护盾", " excluding shields");
+  }
+  team(seat);
+  const center = add(panel, "div", undefined, "fightTime");
+  const time = D.baseStats ? (clock / D.ticksPerSecond).toFixed(1) + " s" : tr("第 " + clock + " 步", "Tick " + clock);
+  let headline = tr("回合 ", "Round ") + R[pos].label;
+  let detail = time;
+  if (finished) {
+    headline = damage ? name(damage > 0 ? a : b) + tr(" 胜", " wins") : tr("平局", "Draw");
+    const loser = damage > 0 ? b : a;
+    if (damage && b >= 0 && !(ghost && loser === b))
+      detail = player(loser) + " −" + Math.abs(damage) + " HP";
+  }
+  add(center, "b", headline);
+  add(center, "span", detail);
+  team(rival);
+}
+
 function drawBattle() {
-  const [a, b, ghost, , [length, left, right, frames]] = currentFight();
+  const [a, b, ghost, damage, [length, left, right, frames]] = currentFight();
   const snapshot = frames[clock];
   const cells = new Map();
   const totals = [];
@@ -408,10 +534,9 @@ function drawBattle() {
   $("frame").max = length;
   $("frame").value = clock;
   put("tick", clock + " / " + length);
-  const rival = a === seat ? b : a;
-  const count = Array.from(cells.values()).filter(c => !c.status.foe).length;
-  put("boardLabel", player(seat) + " vs " + player(rival) + (ghost ? tr(" 镜像", " ghost") : ""));
-  put("boardNote", tr("己方存活 ", "Surviving allies ") + count);
+  showTeams(a, b, ghost, damage, left.length, frames[0], snapshot, clock === length);
+  put("boardLabel", tr("双方战力", "Matchup"));
+  put("boardNote", tr("棋子总生命值，不含护盾", "Team HP excludes shields"));
   if (D.baseStats) {
     const actor = $("board").querySelector('[data-actor="' + tracked + '"]');
     if (actor) {
@@ -421,7 +546,7 @@ function drawBattle() {
     put("inspector", actor?.title ?? tr("点击棋子跟踪目标与基础属性。蓝条为法力，青色描边为护盾，金色表示施法。",
       "Select a unit to track its target and base stats. Blue shows mana, cyan a shield and gold a cast."));
     const phase = clock > D.overtime ? tr("加时 · ", "Overtime · ") : "";
-    put("events", phase + (clock / D.ticksPerSecond).toFixed(1) + " s  ·  " + (events.join("   /   ") ||
+    put("events", phase + (events.join("   /   ") ||
       (D.patch || "19.1") + tr(" 基础属性 · 实验技能", " base stats · Experimental spells")));
     put("nextCast", tr("下次施法", "Next cast"));
     const next = frames.findIndex((frame, i) => i > clock && frame.some(row => isCast(row[6])));
@@ -441,6 +566,7 @@ function damageTable(values, ticks) {
   const max = Math.max(1, ...values.map(v => v[1]));
   for (const [piece, dmg] of values.sort((a, b) => b[1] - a[1])) {
     const row = add(list, "div", undefined, "output");
+    portrait(row, piece[0]);
     add(row, "span", unit(piece[0]) + (values.some(([p]) => p !== piece && p[0] === piece[0]) ? " " +
       coordinate(piece[2]) : ""));
     add(add(row, "span", undefined, "bar"), "span").style.width = 100 * dmg / max + "%";
@@ -454,9 +580,8 @@ function mode(obs, kind, i, j) {
   const available = Boolean(fight?.[4]);
   $("tabs").hidden = !D.tactical;
   $("fight").disabled = !available;
-  $("battlebar").hidden = !inBattle;
+  $("battlebar").hidden = $("duelScore").hidden = !inBattle;
   $("events").hidden = $("nextCast").hidden = !inBattle || !D.baseStats;
-  $("planning").hidden = inBattle;
   $("bag").hidden = !D.tactical;
   $("damagePanel").hidden = !available;
   $("plan").setAttribute("aria-pressed", !inBattle);
@@ -533,7 +658,9 @@ function units(id, values, slots, highlight = -1) {
         fill: "currentColor"
       });
     }
-    add(tile, "b", unit(k));
+    const identity = add(tile, "span", undefined, "identity");
+    portrait(identity, k, id === "shop");
+    add(identity, "b", unit(k));
     const tags = D.groups.flatMap((g, j) => g.includes(k) ? [group(j)] : []).join(" · ");
     tile.title = unit(k) + "  #" + k + "  " + tags;
     if (piece[3]?.length) {
@@ -676,7 +803,8 @@ function render() {
   $("unlocked").title = obs.unlocked.map(unit).join(", ");
   mode(obs, kind, i, j);
   const picking = kind === "draft" && !inBattle;
-  for (const el of [$("board"), $("planning"), $("inspector"), $("boardLabel").parentElement])
+  $("planning").hidden = picking || inBattle;
+  for (const el of [$("board"), $("inspector"), $("boardLabel").parentElement])
     el.hidden = picking;
   units("bench", obs.bench, 9, ["field", "swap", "sell_bench"].includes(kind) ? i : -1);
   units("shop", obs.shop.map(k => k === null ? null : [k, 0]), 5, kind === "buy" ? i : -1);

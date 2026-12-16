@@ -5,6 +5,7 @@ from importlib.resources import files
 from pathlib import Path
 
 from . import duel, refined
+from .artwork import portraits
 from .baseline import CLIENT, CURRENT_PROFILES, SEASON, target_fields
 from .catalog import _load, audit, digest
 from .episodes import replay
@@ -236,6 +237,7 @@ def export_view(
     reference: Path | None = None,
     *,
     odds_seeds: int = 0,
+    portrait_dir: Path | None = None,
 ) -> None:
     if destination.suffix.lower() != ".html":
         raise ValueError("output must be a new .html file")
@@ -248,6 +250,8 @@ def export_view(
             raise ValueError("video reference requires a full match")
         payload["reference"] = observed
         payload["comparison"] = compare(payload, observed)
+    if portrait_dir is not None:
+        payload["portraits"] = portraits(portrait_dir, data)
     html = render(payload)
     with destination.open("x", encoding="utf-8") as f:
         f.write(html)

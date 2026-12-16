@@ -499,7 +499,41 @@ footer {
   color: var(--tier)
 }
 
+#duelScore {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 20% minmax(0,1fr);
+  align-items: center;
+  gap: 16px;
+  padding: 12px 20px;
+  background: var(--surface);
+  border-radius: 12px 12px 0 0;
+  border-bottom: 1px solid var(--line)
+}
+
+#duelScore:not([hidden]) + #board {
+  margin-top: 0;
+  border-radius: 0 0 12px 12px
+}
+
+#duelScore .bar { margin-top: 6px; height: 6px }
+.teamRow, .fightTime { display:flex; justify-content:space-between; align-items:center; line-height:1.25 }
+.teamRow b, .fightTime b { font-size:16px; font-weight:600 }
+.teamRow span, .fightTime span { color:var(--sub); font-size:14px; white-space:nowrap }
+.allies { color: var(--good) }
+.opponents { color: var(--bad) }
+.opponents .teamRow, .opponents .bar { flex-direction:row-reverse; display:flex }
+#duelScore .bar span { background:currentColor }
+.fightTime { flex-direction:column; gap:2px }
+
+@media(max-width:620px) {
+  #duelScore { margin-inline:-8px; grid-template-columns:minmax(0,1fr) 26% minmax(0,1fr); gap:8px; padding:12px 8px }
+  .teamRow { flex-wrap:wrap; gap:2px }
+  .teamRow b, .fightTime b { font-size:13px }
+  .teamRow span, .fightTime span { font-size:11px }
+}
+
 #board.field {
+  container-type: inline-size;
   display: block;
   padding: 8px 12px;
   background: #1a1d20;
@@ -575,13 +609,55 @@ footer {
   color: var(--accent)
 }
 
+.portrait {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #161a1d;
+}
+
+.portrait svg, .portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  min-width: 0;
+  min-height: 0;
+}
+
+.portrait svg { padding: 2px }
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 8px
+}
+
+.identity b { min-width: 0 }
+.identity:has(.wide) { flex-direction:column; align-items:stretch; gap:4px }
+.portrait.wide { width:100%; height:auto; aspect-ratio:2/1 }
+
 .hex .token {
   display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 2px;
-  width: 96%
+  grid-template-columns: 32px minmax(0, auto);
+  grid-template-rows: 12px 16px;
+  place-content: center;
+  place-items: center;
+  gap: 2px 6px;
+  width: 88%
 }
+
+.hex .portrait { grid-column:1; grid-row:1/3 }
+.hex .rank { grid-column:2; grid-row:1 }
+.hex .who { grid-column:2; grid-row:2; line-height:16px }
+.hex .gear, .hex .hp { grid-column:1/-1 }
+.hex .gear { justify-content:center }
+.hex .hp { width: 100% }
+.hex .hp:not(.mana) { margin-top: 2px }
+.hex .gear svg { width:10px; height:10px }
 
 .hex .who {
   font-size: 14px;
@@ -634,7 +710,7 @@ footer {
 }
 
 #board.battle .hex {
-  height: 60px
+  height: 68px
 }
 
 #board.battle .lane:nth-child(5) {
@@ -835,13 +911,16 @@ footer {
 
 .output {
   display: grid;
-  grid-template-columns: minmax(56px, auto) 1fr 40px;
+  grid-template-columns: 20px minmax(36px, 1fr) minmax(36px, 1fr) 44px;
   gap: 8px;
   align-items: center;
   padding: 4px;
   color: var(--sub);
   font-size: 13px
 }
+
+.output .portrait { width:20px; height:20px; border-radius:4px }
+.output > span:nth-child(2) { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
 
 .output .bar span {
   background: var(--good)
@@ -1120,7 +1199,7 @@ footer {
 
   .hex,
   #board.battle .hex {
-    height: 56px
+    height: 68px
   }
 
   .lane+.lane {
@@ -1130,10 +1209,6 @@ footer {
   .hex .who {
     font-size: 12px;
     line-height: 1.25
-  }
-
-  .hex .token {
-    gap: 0
   }
 
   .rank {
@@ -1195,4 +1270,36 @@ footer {
   .hex .who {
     font-size: 11px
   }
+}
+
+
+@container (max-width: 800px) {
+  .hex .token { grid-template-columns:24px minmax(0,auto); column-gap:4px; width:92% }
+  .hex .portrait { width:24px; height:24px; border-radius:4px }
+  .hex .who { font-size:12px }
+  .hex .gear { gap:2px }
+  .hex .gear svg { width:8px; height:8px }
+}
+
+@container (max-width: 600px) {
+  .hex .token { grid-template-columns: minmax(0, 1fr); grid-template-rows:8px 22px 14px; row-gap:0; width:84% }
+  .hex .rank { grid-column:1; grid-row:1; gap:0 }
+  .hex .rank svg { width:8px; height:8px }
+  .hex .portrait { grid-row:2; width:20px; height:20px }
+  .hex .who { grid-column:1; grid-row:3; line-height:14px; font-size:11px }
+  .hex .hp { height:3px; width:88% }
+  .hex .hp.mana { height:2px; margin-top:1px }
+  .hex .hp:not(.mana) { margin-top:0 }
+  .hex .gear i.pair svg:last-child { display:none }
+  .hex .gear svg { width:8px; height:8px }
+  .hex .gear { gap:0; margin-top:1px }
+}
+
+@media(max-width:1120px) {
+  #bench .identity { flex-direction:column; align-items:flex-start; gap:4px }
+}
+
+@media(max-width:620px) {
+  #bench .identity { flex-direction:row; align-items:center; gap:4px }
+  .identity .portrait:not(.wide) { width:24px; height:24px }
 }

@@ -1,5 +1,6 @@
 import json
 import unittest
+from base64 import b64decode
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -43,6 +44,25 @@ class ReportTest(unittest.TestCase):
         self.assertNotIn("__REPORT_DATA__", html)
         data = html.split('id="data">', 1)[1].split("</script>", 1)[0]
         self.assertEqual(json.loads(data), payload)
+
+    def test_portraits_are_self_contained_and_opt_in(self):
+        out = self.source.with_name("portraits.html")
+        pack = out.parent / "private-portraits"
+        pack.mkdir()
+        with self.assertRaisesRegex(ValueError, "No matching portraits"):
+            export_view(self.source, out, portrait_dir=pack)
+        self.assertFalse(out.exists())
+        pixel = (
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk"
+            "+A8AAQUBAScY42YAAAAASUVORK5CYII="
+        )
+        (pack / "1.png").write_bytes(b64decode(pixel))
+        export_view(self.source, out, portrait_dir=pack)
+        html = out.read_text(encoding="utf-8")
+        self.assertNotIn(pack.name, html)
+        data = json.loads(html.split('id="data">', 1)[1].split("</script>", 1)[0])
+        self.assertEqual(data.pop("portraits"), {"icon": {"1": "data:image/png;base64," + pixel}})
+        self.assertEqual(data, json.loads(json.dumps(build_report(self.source))))
 
     def test_requires_verified_episode(self):
         path = self.source.with_name("truncated.jsonl")

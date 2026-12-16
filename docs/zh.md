@@ -102,6 +102,18 @@ python -m s19sim view match.jsonl --round 4-1 --out replay.html
 
 默认用编号标识棋子和羁绊。若要显示云顶之弈（TFT）的中文或英文名称，在上面的命令后加 `--data local/ddragon`。把 [16.24.1 版数据](fidelity.md#check-local-metadata)中同一语言的 `tft-champion.json`、`tft-stage-round-data.json`、`tft-trait.json` 放在该目录下的 `zh_CN` 或 `en_US` 文件夹。两种语言都提供时可随时切换。名称仅用于本地显示，训练编号不变。
 
+### 给棋子换头像
+
+默认的彩色图标在棋盘、备战席、商店和伤害榜上保持一致。把可使用的 PNG、JPEG 或 WebP 图片按本赛季的编号命名，例如 `local/portraits/0.png`，再导出回放。
+
+```sh
+python -m s19sim view match.jsonl --portraits local/portraits --round 4-1 --out portraits.html
+```
+
+也支持 Set 4 的目录布局。在 `local/portraits/icon/` 放方形头像，在 `local/portraits/shop/` 放商店横图。缺少横图时沿用头像，缺少头像时保留默认图标。
+
+加上 `--data local/ddragon` 后，两种图片也可以放在同一个目录。回放按 [TFT 图鉴数据](https://developer.riotgames.com/docs/tft)里的 `image.icon` 和 `image.full` 分别匹配头像和横图。也支持完整 ID 或不重名的中英文名称。编号优先，同名变体请分别用本赛季的编号或完整 ID。图片会嵌入 HTML，分享前请确认可以公开相应素材和数据。
+
 ## 训练前须知
 
 - `economy` 从 2-1 开始，包含买卖、刷新、锁店、升级、合星、上场、下场和替换，动作编号为 0 至 136。
@@ -110,9 +122,9 @@ python -m s19sim view match.jsonl --round 4-1 --out replay.html
 - 每步只向模型提供自己的 `observation`，用其中的 `legal` 过滤动作。
 - 每批日志包含多个玩家各自的私有观察。训练时按玩家拆开，按整场对局划分训练集和验证集。战斗结果和最终排名可作标签。
 - 默认命令行 `client` 使用 v4。62 种棋子常规可刷，32 种需要解锁。26 种有自动触发路径，其中部分使用近似条件。锤石、真实伤害阿卡丽、格温、塔莉垭、纳什男爵、娑娜还需要[额外观测](fidelity.md#which-unlocks-can-fire)，默认自博弈不会自动解锁。切换到 `--profile season` 可运行上述额外实验。旧日志沿用原规则。
-- 经济模式采用简化评分。旧版 `tactical` 按时间步计算寻敌、移动、普攻和受伤，每场战斗最多 32 步。`client` 的独立战斗实验已用同一场录像的四个回合核对部分位置、血量、施法与伤害，技能、强化和羁绊仍有缺口。未做独立对局验证，模拟名次不能直接预测排位表现。
+- 经济模式采用简化评分。旧版 `tactical` 按时间步计算寻敌、移动、普攻和受伤，每场战斗最多 32 步。`client` 的独立战斗实验已用同一场录像的四个回合核对部分位置、血量、施法与伤害，技能、强化和羁绊仍有缺口。独立录像中能确认完整输入的样本仍然很少，模拟名次不能直接预测排位表现。
 
-[接入策略示例](../README.md#plug-in-a-policy) · [规则来源、数据核对与近似范围](fidelity.md)
+[接入策略示例](usage.md#plug-in-a-policy) · [规则来源、数据核对与近似范围](fidelity.md)
 
 
 ### 从录像复核开局
