@@ -6,6 +6,7 @@ import json
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+from .lobbies import missing_clock
 from .sources import digest, eligible, read, require, sha, utc, verify_files
 
 
@@ -117,7 +118,7 @@ def draft(registry, scans, rounds):
                     {
                         "game": game,
                         "round": label,
-                        "reason": "Missing clock reset"
+                        "reason": missing_clock(scans["games"][game], label)
                         if not choices
                         else "Ambiguous clock resets",
                     }

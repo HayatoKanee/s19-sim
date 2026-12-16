@@ -98,3 +98,46 @@ To test the settlement rule without guessing starting pieces, save an array of r
 ```
 
 Record one winning side, a positive nonlethal HP change and an independently counted winning roster. Exclude draws, duplicate or spectated boards, unresolved pairings, HP gains and cuts before settlement. Use fresh output paths. The script cannot verify the independence of two readings for you.
+
+
+## Second-lobby check with the released profiles
+
+We registered 3-1 and 4-1 in the second observed lobby of each of three existing uploads before scanning their full lengths. The first games were used for earlier recognition work. These later games had unseen results, but share uploaders, presentations and patch evidence with that work. Only the title identifies 19.1C. We used the [clock selection procedure](validation.md#long-recordings) and the forecasting code at [0fb67c8](https://github.com/HayatoKanee/tft-s19-sim/commit/0fb67c8a29db228988b61e835787aa30a3c39745). No replacements were allowed.
+
+| Upload | 3-1 | 4-1 |
+| --- | --- | --- |
+| [A](https://www.youtube.com/watch?v=c7Iz8KG_vXQ&t=3347s) | Provisional forecast, frame 200968 | Opposing back row obscured, two anchors on cell 25 |
+| [B](https://www.youtube.com/watch?v=QRwPnMJlFe4&t=3011s) | Winged Rock summon overlaps the opening formation | Winged Rock summon and partly hidden front line |
+| [C](https://www.youtube.com/watch?v=MJfQQwByFPA) | No qualifying clock | No qualifying clock |
+
+The four clock-qualified openings contained 44 candidate bars. The recognizer returned 22 unit keys, 38 accepted IDs in 40 detected item slots and 35 supported item mappings. These are counts of decisions. There was no independent check of all identities. The other two openings had no strict countdown match, with a maximum similarity of 0.751 against a 0.80 cutoff. None of the six had a fully confirmed input.
+
+### One provisional forecast
+
+We manually supplied four of nine unit keys in A 3-1, kept eight accepted items and listed unobserved augments and group effects as limitations. The opponent had four pieces. Left had five. Each model used 1,000 seeds and 30 meter traces. Both forecast archives were sealed before outcome measurement. The local SHA256 seal was `005475bdac29cac448c149b915170770fe70d2c06f9b6fe90f553c26d3182410`. This records local integrity only.
+
+| Measure | Client v4 | Season trial | Recorded |
+| --- | ---: | ---: | ---: |
+| Left wins | 1,000 | 1,000 | Left won |
+| Modal damage | 9 | 9 | 10 |
+| Draws with the recorded damage | 37 | 36 | — |
+| Median fight duration | 27.5 s | 27.5 s | About 27.0 s |
+| First 10 s HP error, percentage points | 10.21 | 10.26 | — |
+| First 10 s mana error, percentage points | 14.56 | 14.69 | — |
+
+Winner forecasts were correct for this one case. Neither model got the modal damage right. This check cannot establish calibration or a profile advantage. In both runs, left cell 27 first diverged at 0.3 s, when the HUD already showed 14% mana and the median simulation showed zero. Timing alignment, meter association and mana gain remain open questions.
+
+### Reading player damage separately
+
+This additional check uses the same four qualified clocks. The before and after HP values came from the scoreboard, with the pop-up as a cross-check. Survivor counts came from the board. We counted the winged summon separately in both B fights. This is a conditional comparison using the observed final board.
+
+| Opening | Winner | Losing HP | Remaining ordinary units | Additional visible summons | Base plus ordinary units |
+| --- | --- | --- | ---: | ---: | ---: |
+| A 3-1 | Left | 78 → 68 | 4 | 0 | 10 |
+| A 4-1 | Right | 50 → 37 | 6 | 0 | 13 |
+| B 3-1 | Left | 74 → 65 | 3 | 1 | 9 |
+| B 4-1 | Left | 33 → 20 | 6 | 1 | 13 |
+
+All four HP changes agreed with the ordinary-unit counts. Counting the visible summons as well would overstate the two B losses by one each. This finding concerns two examples of the same summon and does not resolve all summon rules or the earlier G3 discrepancies.
+
+The original end-bar reader missed one 3-pixel HP bar in A 3-1. It disappeared for five samples and then returned in place. The revised reader adds a review flag for intermittent bars supported across a gap. Reprocessing 120 stored windows changed two candidate lists. A 3-1 went from three to four bars and the previous G5 4-2 went from two to three. Both additional bars were visible in the recordings. The remaining 118 outputs were unchanged. Re-reading A 3-1 preserved the original meter timeline, counts and timing hint. The scores above use the original review.

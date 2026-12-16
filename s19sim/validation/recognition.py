@@ -6,6 +6,7 @@ from pathlib import Path
 from ..tracking import anchors
 from .icons import consensus, visible_count
 from .identity import DIM, Gallery, camera_views, encode
+from .lobbies import missing_clock
 from .observations import positions
 from .sources import digest, eligible, require, sha, utc, verify_files
 from .symbols import ItemReader
@@ -43,6 +44,8 @@ def first_clock(scans, game, stage, confirmed, *, setup_clock=False):
         backups = [c["frame"] for c in choices if corroborated(c)]
         if len(backups) == 1:
             return backups[0], SETUP_CLOCK
+    if "selection" in scans:
+        return None, missing_clock(scans["games"][game], stage)
     return None, "Missing clock"
 
 

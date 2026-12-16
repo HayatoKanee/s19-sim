@@ -42,6 +42,10 @@ def parser():
     sc.add_argument(
         "--seconds", type=int, default=0, help="Scan a prefix only, default full recording"
     )
+    select = command(
+        "select-lobby", "Keep one clock-confirmed lobby per upload", "registry", "scans", "out"
+    )
+    select.add_argument("--number", type=int, required=True, help="Observed lobby number, from 1")
     d = command(
         "draft", "Draft starting cells for manual identity review", "registry", "scans", "out"
     )
@@ -211,6 +215,10 @@ def main(argv=None):
             save(args.out, register(read(args.config), args.config.resolve().parent))
         elif op == "scan":
             save(args.out, scan(read(args.registry), args.seconds, args.workers))
+        elif op == "select-lobby":
+            from .lobbies import select_lobby
+
+            save(args.out, select_lobby(read(args.registry), read(args.scans), args.number))
         elif op == "draft":
             save(args.out, draft(read(args.registry), read(args.scans), args.rounds))
         elif op == "freeze":

@@ -44,41 +44,87 @@ def signal(counts):
     return None
 
 
+def _endpoint(bars):
+    if len({b.stars for b in bars}) != 1 or any(
+        max(v) - min(v) > 16 for v in ([b.x for b in bars], [b.y for b in bars])
+    ):
+        return None
+    good = [b.hp for b in bars if not b.flags & (OBSCURED_HP | OVERLAY)]
+    pct = None
+    if len(good) >= 4 and max(good) - min(good) <= 3:
+        pct = min(100, round(median(good) * 100 / 63))
+    return {
+        "x": round(median(b.x for b in bars)),
+        "y": round(median(b.y for b in bars)),
+        "stars": abs(bars[0].stars),
+        "hp_percent": pct,
+        "support": len(good),
+    }
+
+
+def _reappearing_bar(rows, stable):
+    """Flag one intermittent bar only when the original set is still present."""
+
+    def near(bar, point):
+        return abs(bar.x - point["x"]) <= 16 and abs(bar.y - point["y"]) <= 16
+
+    sightings = {}
+    for i, row in enumerate(rows):
+        if len(row) > len(stable) + 1:
+            return None
+        if len(row) != len(stable) + 1:
+            continue
+        extra = [bar for bar in row if not any(near(bar, p) for p in stable)]
+        if len(extra) != 1:
+            return None
+        others = [b for b in row if b != extra[0]]
+        if not all(
+            near(b, p) and abs(b.stars) == p["stars"] for b, p in zip(others, stable, strict=True)
+        ):
+            return None
+        sightings[i] = extra[0]
+    # Require repeated evidence on both sides of an actual gap in the 10 Hz stream.
+    if (
+        len(sightings) < 5
+        or sum(i < 5 for i in sightings) < 2
+        or sum(i >= 10 for i in sightings) < 2
+        or max(sightings) - min(sightings) + 1 == len(sightings)
+    ):
+        return None
+    result = _endpoint(list(sightings.values()))
+    if result and result["hp_percent"]:
+        return {**result, "reappeared": True}
+    return None
+
+
 def endpoints(frames, candidate):
     """Return stable terminal bars in screen order, without guessing unit identity."""
     if not candidate:
         return []
     left = candidate["side"] == "left"
-    start = candidate["ms"] // 100 + 3
+    start = candidate["ms"] // 100
+    window = frames[start : start + 16]
     visible = [
         sorted((b for b in obs if (b.stars > 0) == left and b.quality >= 55), key=lambda b: b.x)
-        for obs in frames[start : start + 8]
+        for obs in window
     ]
-    if not visible:
+    core = visible[3:11]
+    if not core:
         return []
-    size, n = Counter(map(len, visible)).most_common(1)[0]
+    size, n = Counter(map(len, core)).most_common(1)[0]
     if not size or n < 5:
         return []
     result = []
     for ordinal in range(size):
-        bars = [row[ordinal] for row in visible if len(row) == size]
-        if len({b.stars for b in bars}) != 1 or any(
-            max(v) - min(v) > 16 for v in ([b.x for b in bars], [b.y for b in bars])
-        ):
+        point = _endpoint([row[ordinal] for row in core if len(row) == size])
+        if not point:
             return []
-        good = [b.hp for b in bars if not b.flags & (OBSCURED_HP | OVERLAY)]
-        pct = None
-        if len(good) >= 4 and max(good) - min(good) <= 3:
-            pct = min(100, round(median(good) * 100 / 63))
-        result.append(
-            {
-                "x": round(median(b.x for b in bars)),
-                "y": round(median(b.y for b in bars)),
-                "stars": abs(bars[0].stars),
-                "hp_percent": pct,
-                "support": len(good),
-            }
-        )
+        result.append(point)
+    if not any((b.stars > 0) != left and b.quality >= 55 for row in window for b in row):
+        extra = _reappearing_bar(visible, result)
+        if extra:
+            result.append(extra)
+            result.sort(key=lambda point: point["x"])
     return result
 
 

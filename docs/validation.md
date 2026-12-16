@@ -6,7 +6,7 @@ For a stage-by-stage audit or an independent check using recorded survivors and 
 
 ## 1. Choose the games before inspecting outcomes
 
-Use one full game per file. Prefer distinct uploaders. Check for edits, reposts, common lobbies, speed changes and obscured HUDs. Record any known overlap. Register *all* videos used for rule changes or template calibration in the development list. An upload date or a generic 19.1 tag is insufficient. A creator's explicit 19.1C tag supports inclusion but cannot prove a server build. The reader rejects conflicting lettered patches and PBE declarations. Separate generic `#pbe` hashtags trigger an additional sensitivity analysis.
+Prefer one full game per file and distinct uploaders. For a compilation, select one [observed lobby](#long-recordings) per file. Check for edits, reposts, common lobbies, speed changes and obscured HUDs. Record any known overlap. Register *all* videos used for rule changes or template calibration in the development list. An upload date or a generic 19.1 tag is insufficient. A creator's explicit 19.1C tag supports inclusion but cannot prove a server build. The reader rejects conflicting lettered patches and PBE declarations. Separate generic `#pbe` hashtags trigger an additional sensitivity analysis.
 
 For permitted recordings, use the video IDs as arguments. This command prints an array for the `sources` field. Check its exit status and any per-ID errors before proceeding. It stores reduced metadata without stream URLs.
 
@@ -47,6 +47,19 @@ python -m s19sim.validation draft local/sources.json local/scans.json local/plan
 The scanner samples the clock at 5 Hz and refines resets to a source frame. With `clock_frames` it requires a matching pre-reset stage and a 28–30 s combat countdown. Omitting that field preserves the original countdown-slope filter for archived protocols. Use `--seconds 540` to scan a prefix only. To include later fights supply stage frames for each desired PvP round and pass the round list to `draft`. Missing and ambiguous starts appear as exclusions. Every declared game and round must have an opening or an explanation.
 
 Resolve each opening row as `[unit key, stars, starting cell]` in [board coordinates](combat.md#isolated-fights). Review both sides, duplicated or missing cells, stars, equipment and identities from pre-fight frames. The tool leaves unknown IDs and ambiguous cells null. Record unsupported or uncertain inputs in `limitations`. When the board is unreadable, move its game and round into `excluded` with a reason before forecasting. Never tune a starting board to its outcome.
+
+### Long recordings
+
+Choose a lobby number before looking at the outcomes. A multi-game upload still represents one source. Use a complete scan with `clock_frames` and stage templates covering stage 2, stage 4 and all later target rounds. Retain the raw scan.
+
+```powershell
+python -m s19sim.validation select-lobby local/sources.json local/scans.json local/second.json --number 2
+python -m s19sim.validation draft local/sources.json local/second.json local/second-plan.json --rounds 3-1 4-1
+```
+
+Use `second.json` as the scan for identification, freezing and measurement, keeping the same registry. The derived file records the raw scan digest, selected number and original frame indices. It considers only confirmed combat clocks. Each observed lobby through the selected one needs at least two distinct stage 2 rounds, in order, before a later stage. A transition from stage 4 or later back to stage 2 starts a new lobby. Other backwards transitions exclude that upload. Repeated labels within a lobby are dropped with an ambiguity notice. Missing lobbies stay in the denominator. A scan cannot detect an entirely omitted game, so also check for edits and repeated footage.
+
+Each review sheet can include a `reappeared` flag next to a suggested end bar. It means that a stable extra bar disappeared briefly and was found in the same area again, with other bars still in place. Check the recording for a summon, overlap or a camera change before assigning cells. An empty or incomplete list can still occur. The reader cannot identify which survivors contribute to player damage.
 
 ## 3. Pin predictions before reading results
 
