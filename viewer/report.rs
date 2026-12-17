@@ -125,7 +125,7 @@ const COLUMNS: &[&str] = &[
     "penetration_pct",
 ];
 
-fn project_fight(fight: &mut Value, steps: &Value, gear: &HashMap<String, u16>) {
+pub(super) fn project_fight(fight: &mut Value, steps: &Value, gear: &HashMap<String, u16>) {
     let mut meta = fight[6].take();
     let mut kits = Vec::new();
     for side in 0..2 {

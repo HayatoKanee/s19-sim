@@ -1,5 +1,7 @@
 //! Render a verified 19.1C simulation into a single offline review document.
 mod art;
+#[cfg(test)]
+mod demo_tests;
 mod report;
 
 use s19sim::replay::Error;
