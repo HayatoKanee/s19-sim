@@ -1,0 +1,22 @@
+//! Optional 19.1C numerical experiments. Kept separate from client-v4 replay.
+pub mod armory;
+pub(crate) mod beach;
+pub mod catalog;
+pub(crate) mod cloning;
+pub mod codes;
+pub mod draft;
+pub mod economy;
+pub mod encounters;
+pub(crate) mod hands;
+pub mod items;
+pub mod lobby;
+pub mod odds;
+pub(crate) mod packs;
+pub mod payouts;
+pub mod quests;
+pub mod requirements;
+pub mod sampling;
+pub mod schedule;
+pub mod scuttle;
+pub mod tours;
+pub mod windfalls;

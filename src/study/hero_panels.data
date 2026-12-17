@@ -1,0 +1,10 @@
+// Pinned 19.1C alternative stat sheets. Locks and delays are inherited unless reviewed separately.
+[
+    Panel { key:0, role: Role::Assassin, health:[700, 1260, 2268, 3276], ad:[40, 60, 90, 135], speed:70, defense:40, reach:1, start:0, cap:30 },
+    Panel { key:4, role: Role::Assassin, health:[550, 990, 1782, 2574], ad:[30, 45, 68, 101], speed:70, defense:40, reach:1, start:0, cap:30 },
+    Panel { key:6, role: Role::Fighter, health:[700, 1260, 2268, 3276], ad:[20, 30, 45, 60], speed:70, defense:40, reach:1, start:0, cap:30 },
+    Panel { key:8, role: Role::Marksman, health:[500, 900, 1620, 2340], ad:[45, 68, 101, 135], speed:75, defense:25, reach:4, start:0, cap:50 },
+    Panel { key:9, role: Role::Fighter, health:[700, 1260, 2268, 3276], ad:[50, 75, 113, 150], speed:60, defense:40, reach:1, start:0, cap:35 },
+    Panel { key:15, role: Role::Caster, health:[900, 1620, 2916, 4212], ad:[30, 45, 68, 90], speed:70, defense:45, reach:8, start:0, cap:30 },
+    Panel { key:29, role: Role::Fighter, health:[950, 1710, 3078, 4446], ad:[60, 90, 135, 180], speed:75, defense:40, reach:1, start:40, cap:40 },
+]

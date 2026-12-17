@@ -1,0 +1,9 @@
+{
+  "sampling": "tables",
+  "encounter": 8,
+  "tiers": ["silver", "gold", "prismatic"],
+  "seats": [
+    {"picks": [27, 176, 116], "egg": 3},
+    {"picks": [null, 171, null], "rolls": [{"id": 171, "stage": 3, "faces": [2, 4, 6]}]}
+  ]
+}

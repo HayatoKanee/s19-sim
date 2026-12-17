@@ -12,4 +12,4 @@ Explain the result a researcher or contributor will see. Link any related issue.
 
 - [ ] I included a triggering and a non-triggering case for rule changes, or this change affects no rules.
 - [ ] I preserved existing replay profiles or introduced a new profile for changed transitions.
-- [ ] I separated development data from held-out results and excluded private files, credentials, recordings and game assets.
+- [ ] I separated development data from held-out results and excluded private files, credentials, private recordings and unapproved assets.

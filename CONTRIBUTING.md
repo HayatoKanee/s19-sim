@@ -6,19 +6,20 @@ Welcome! Reports and pull requests in English or Chinese are welcome. 中文或�
 
 - [Combat mismatch](https://github.com/HayatoKanee/tft-s19-sim/issues/new?template=combat_mismatch.md) — use one anonymized opening and the earliest point where you can tell the simulation differs. A wrong first target is often easier to investigate than a wrong winner.
 - [Rule evidence](https://github.com/HayatoKanee/tft-s19-sim/issues/new?template=rule_evidence.md) — isolate one threshold, trait, item, augment or interaction. A pair of cases on opposite sides of a threshold is especially useful.
-- For a first patch, add a regression case to an existing test file, check a documented command or improve an explanation in [中文](docs/zh.md). The [fidelity notes](docs/fidelity.md) identify open questions.
+- For a first patch, add a regression case to an existing test file, check a documented command or improve an explanation in [中文](docs/zh.md). The [validation report](docs/status-19.1c.md) identify open questions.
 
 ## Work locally
 
-Use Python 3.11 or newer from the checkout. The core suite and a checked match run offline with the standard library.
+Use Rust stable with the committed lockfile. Both the simulator and the optional viewer run offline after the build.
 
 ```sh
-python -m unittest discover -s tests
-python -m s19sim audit-rules --check
-python -m s19sim run --profile client --seed 19 --games 1 --check --compact
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked --release
+cargo run --release --locked -- verify-damage examples/resistance.json 128
 ```
 
-For a focused test use `python -m unittest discover -s tests -p "test_odds.py"`. Optional video processing dependencies are listed in [the validation guide](docs/validation.md). When changing Python code, check it with `ruff check s19sim tests` and `ruff format --check s19sim tests`.
+For a focused check use `cargo test --locked --test legacy --release`. For interface changes follow the [replay guide](docs/usage.md) and verify the same frame in both languages.
 
 ## Keep results reproducible
 
@@ -30,4 +31,4 @@ For a new contest, start with paired board snapshots and held-out outcomes. Repo
 
 ## Keep private material local
 
-Share only small original numeric examples, public source links where permitted and aggregate measurements. Keep raw external data, account identifiers, game assets, recordings, credentials and checkpoints out of issues, pull requests and commits. Save local artifacts under the ignored `local/` directory. Review `git diff --cached` before submitting.
+Share only small original numeric examples, public source links where permitted and aggregate measurements. Keep raw external data, account identifiers, unapproved art, recordings, credentials and checkpoints out of issues, pull requests and commits. Save local artifacts under the ignored `local/` directory. Review `git diff --cached` before submitting.

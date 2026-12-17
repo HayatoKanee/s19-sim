@@ -1,5 +1,7 @@
 # Mid and late game audit
 
+> **Historical study.** These measurements and command examples refer to the [earlier implementation](https://github.com/HayatoKanee/tft-s19-sim/tree/91968508268f31e6c3874d7337df82d14a74c3c1). See the [Rust guide](rust.md) and [current validation report](status-19.1c.md) for this checkout.
+
 ## Development sample, 19.1C
 
 We selected 3-1, 4-1 and 5-1 in each of the five [previously examined games](validation.md#1-choose-the-games-before-inspecting-outcomes). They have a creator-declared patch. The game IDs follow the order in that guide. We sealed the initial predictions before reviewing outcomes from the new rounds. The sources and some visual references were already familiar from the opening work, so these are development diagnostics.

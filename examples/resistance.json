@@ -1,0 +1,28 @@
+{
+  "patch": "19.1C",
+  "seeds": 1000,
+  "openings": [{
+    "id": "mitigation",
+    "video": "synthetic",
+    "lobby": 1,
+    "round": "4-1",
+    "frame": 0,
+    "split": "development",
+    "left": [[6,3,3], [39,2,9], [63,1,21], [89,1,26]],
+    "right": [[4,3,2], [6,3,4], [41,2,5], [43,2,23]],
+    "gear": [
+      {"side":"left","cell":3,"item":"sunfire"},
+      {"side":"left","cell":3,"item":"ionic_spark"},
+      {"side":"left","cell":21,"item":"last_whisper"},
+      {"side":"left","cell":26,"item":"shojin"},
+      {"side":"right","cell":2,"item":"steadfast"},
+      {"side":"right","cell":2,"item":"bramble"},
+      {"side":"right","cell":4,"item":"stoneplate"},
+      {"side":"right","cell":4,"item":"vow"},
+      {"side":"right","cell":5,"item":"evenshroud"},
+      {"side":"right","cell":23,"item":"void_staff"}
+    ],
+    "review": "Synthetic resistance and shield accounting example.",
+    "limitations": ["This checks arithmetic only. No observed damage labels."]
+  }]
+}

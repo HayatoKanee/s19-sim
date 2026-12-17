@@ -1,5 +1,7 @@
 # What the model measures
 
+> **Historical study.** These measurements and command examples refer to the [earlier implementation](https://github.com/HayatoKanee/tft-s19-sim/tree/91968508268f31e6c3874d7337df82d14a74c3c1). See the [Rust guide](rust.md) and [current validation report](status-19.1c.md) for this checkout.
+
 The CLI uses the [19.1C client baseline](rules.md#client-baseline). The original `s19.1-economy-v1` profile isolates economic choices in an eight-seat market. Both tactical profiles share the economy and replace the fight model as described below. Always report the policy lineup, seed range, revision and contest model with results.
 
 | Area | Evidence | Implementation and limits |
@@ -10,7 +12,7 @@ The CLI uses the [19.1C client baseline](rules.md#client-baseline). The original
 | Ownership | [Shared pool and unlock rules](https://teamfighttactics.leagueoflegends.com/en-us/news/game-updates/teamfight-tactics-patch-19-1/) | Offers reserve copies until released. All refreshing shops return stock before dealing in seeded order. Three copies merge recursively up to three stars in the earlier profiles. The current client supports a fourth star for one-cost keys. Full benches may buy an immediate merge. Sale refunds cost times copies, less one for upgraded units above one cost. |
 | Unlocks | [Condition list](https://www.hexandroll.com/en/guides/tft-set-19-unlockable-champions/) and [group membership](https://tft.ninja/sets/19/units) | The original economy and archived profiles have 58 ordinary and 36 gated keys. The current [client](#which-unlocks-can-fire) uses 62 ordinary and 32 gated keys. |
 | Income | Research assumptions | Each new planning round gives 5 gold, 2 XP, up to 5 interest and one bonus per streak threshold of 3, 5 and 6. PvP wins give 1 gold before interest. No special income sources. |
-| Economy fights | Synthetic proxy in [combat.py](../s19sim/combat.py) | Score uses cost, stars, a small generic group bonus and seeded noise. There are no spell casts, pathfinding, targeting, actual trait effects, items, augments, encounter effects or hex positions. Stage and score gap determine damage. |
+| Economy fights | Synthetic proxy in [combat.py](https://github.com/HayatoKanee/tft-s19-sim/blob/91968508268f31e6c3874d7337df82d14a74c3c1/s19sim/combat.py) | Score uses cost, stars, a small generic group bonus and seeded noise. There are no spell casts, pathfinding, targeting, actual trait effects, items, augments, encounter effects or hex positions. Stage and score gap determine damage. |
 | Pairing and exit | Research assumptions | Random pairing each PvP round. One unmatched seat faces a copy of another board. Only the unmatched seat is affected. Simultaneous losses are ordered by final HP with seeded tie breaks. At 8-6 remaining seats are ranked by HP. |
 
 ## Tactical profile
@@ -18,8 +20,8 @@ The CLI uses the [19.1C client baseline](rules.md#client-baseline). The original
 These rules support controlled tests of movement and equipment. They are original assumptions. No held-out human outcomes have been used to calibrate them.
 
 - **Position.** A `Piece` is `(key, stars, cell, items)`. The bench uses cell −1. A1 through G4 are cells 0 through 27 in row-major order, with row 1 facing the opponent. Deployment uses the first empty cell. Movement into an occupied cell swaps the occupants. The two battle halves use cells `28 + left_cell` and `27 - right_cell`. Odd zero-based rows shift right by half a cell.
-- **Inventory.** A separate seeded random stream per seat grants two components at the start and one on each of 3-1 through 8-1. IDs 0–3 stand for Power, Guard, Vitality and Tempo. Two components on a piece combine in a single slot. IDs 4–13 enumerate the ten unordered pairs in [RECIPES](../s19sim/formation.py). Three slots can still accept a component that completes an existing pair. Items stay on benched units. Selling returns all items. A merge preserves the first deployed copy's cell, keeps completed pairs first and returns overflow to the inventory.
-- **Fight.** [arena.py](../s19sim/arena.py) assigns one of three ranges by numeric group membership. Cost and stars set a base scale. Group counts provide a small generic bonus. Each tick, units choose the nearest enemy, breaking ties by HP then cell order. They attack within reach or try to step into a vacant neighboring cell closer to the target. Contested moves use a seeded draw. Both teams act before damage is applied. Overkill is excluded from damage totals. After elimination or 32 ticks, remaining HP decides the winner, with a seeded draw on ties. Player damage equals the stage baseline plus the winning survivor count, with a minimum bonus of one.
+- **Inventory.** A separate seeded random stream per seat grants two components at the start and one on each of 3-1 through 8-1. IDs 0–3 stand for Power, Guard, Vitality and Tempo. Two components on a piece combine in a single slot. IDs 4–13 enumerate the ten unordered pairs in [RECIPES](https://github.com/HayatoKanee/tft-s19-sim/blob/91968508268f31e6c3874d7337df82d14a74c3c1/s19sim/formation.py). Three slots can still accept a component that completes an existing pair. Items stay on benched units. Selling returns all items. A merge preserves the first deployed copy's cell, keeps completed pairs first and returns overflow to the inventory.
+- **Fight.** [arena.py](https://github.com/HayatoKanee/tft-s19-sim/blob/91968508268f31e6c3874d7337df82d14a74c3c1/s19sim/arena.py) assigns one of three ranges by numeric group membership. Cost and stars set a base scale. Group counts provide a small generic bonus. Each tick, units choose the nearest enemy, breaking ties by HP then cell order. They attack within reach or try to step into a vacant neighboring cell closer to the target. Contested moves use a seeded draw. Both teams act before damage is applied. Overkill is excluded from damage totals. After elimination or 32 ticks, remaining HP decides the winner, with a seeded draw on ties. Player damage equals the stage baseline plus the winning survivor count, with a minimum bonus of one.
 - **Recording.** Economy logs retain `s19sim/1`. Tactical logs use `s19sim/2` and add a private `bag` to each observation. Each fight appends `(ticks, left, right, frames)`. Team entries are `(starting_piece, remaining_hp, damage_dealt)` in deployment order. Frame 0 records both starting lineups. Each subsequent frame stores `(cell, hp, cumulative_damage)` per fighter, left team first. Zero-HP entries no longer occupy cells. Coordinates in the viewer rotate so the selected player's team starts at the bottom.
 
 ### Compare two formations
@@ -44,7 +46,7 @@ for board in (lineup(3, 24), lineup(24, 3)):
 
 ## Tactical v2
 
-`s19.1-tactical-v2` keeps the original planning actions. [Base stats](../s19sim/stats.py)
+`s19.1-tactical-v2` keeps the original planning actions. [Base stats](https://github.com/HayatoKanee/tft-s19-sim/blob/91968508268f31e6c3874d7337df82d14a74c3c1/s19sim/stats.py)
 come from the [TFT AlphaSim 19.1 table](https://tftalphasim.com/en/database)
 as observed on 2026-12-14. All 94 names and costs were matched to the local 19.1
 catalog, including both Akali variants. The [Riot 19.1 patch notes](https://teamfighttactics.leagueoflegends.com/en-us/news/game-updates/teamfight-tactics-patch-19-1/)
@@ -199,7 +201,7 @@ The 26 automatic paths in the default `client` profile below use the audited zer
 | Keys | Trigger |
 | --- | --- |
 | 31 | Fourth paid refresh before 2-4 |
-| 39, 51, 57, 63, 66, 70, 71, 79 | Board checked at planning close. The [numeric group table](../s19sim/groups.py) specifies minimum level, distinct membership or summed highest stars per key. |
+| 39, 51, 57, 63, 66, 70, 71, 79 | Board checked at planning close. The [numeric group table](https://github.com/HayatoKanee/tft-s19-sim/blob/91968508268f31e6c3874d7337df82d14a74c3c1/s19sim/groups.py) specifies minimum level, distinct membership or summed highest stars per key. |
 | 5, 16, 30, 47, 50, 56 | Holder, item slots, stars and level on the deployed board |
 | 88, 92 | Front row occupancy or nine active multi-member traits at the required level |
 | 24, 32, 64, 85 | Personal PvP totals for eligible casts, kills, allied HP damage while fielding key 65 and heat |

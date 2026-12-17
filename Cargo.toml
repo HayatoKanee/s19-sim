@@ -1,0 +1,22 @@
+[package]
+name = "s19sim"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
+
+[workspace]
+members = ["viewer"]
+default-members = ["."]
+resolver = "2"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+
+# Optional longer build for sustained CPU-only rollouts.
+[profile.training]
+inherits = "release"
+lto = "thin"
+codegen-units = 1

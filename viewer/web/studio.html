@@ -1,0 +1,87 @@
+<section id="studio" hidden>
+  <div class="deck">
+    <div class="deckHead">
+      <div class="brand">
+        <svg width="34" height="31" viewBox="0 0 34 31" aria-hidden="true">
+          <path d="M1.5 17.5h7L14 4l6.5 22L26 13.5h6.5M4 7.5h5M25 23h5"
+                stroke="currentColor" stroke-width="3.3" stroke-linejoin="round" fill="none"/>
+        </svg>
+        <span>PoroSight</span>
+        <small>19.1C</small>
+      </div>
+      <div class="battleSelect">
+        <button id="earlierFight"></button>
+        <select id="fightRound"></select>
+        <button id="laterFight"></button>
+        <span class="hairline"></span>
+        <select id="fightSeat"></select>
+      </div>
+      <div class="deckTools">
+        <button id="planningView"></button>
+        <button id="battleLang"></button>
+        <button id="help"></button>
+        <section id="bindings" hidden></section>
+      </div>
+    </div>
+    <div class="workspace">
+      <div class="squads" id="squads"></div>
+      <div class="arena">
+        <div id="floor">
+          <svg viewBox="0 0 800 760" id="map" aria-hidden="true"></svg>
+          <div id="actors"></div>
+          <svg viewBox="0 0 800 760" id="aim" aria-hidden="true"></svg>
+          <div id="impacts" aria-hidden="true"></div>
+        </div>
+        <div id="verdict" hidden></div>
+        <div id="arenaTip" role="tooltip" hidden></div>
+      </div>
+      <div class="focusPanel">
+        <div id="selected"></div>
+        <div id="vitals"></div>
+        <div id="loadout"></div>
+        <button id="lockOn"></button>
+        <div class="logHead">
+          <h2 id="logLabel"></h2>
+          <select id="logFilter"></select>
+        </div>
+        <div id="activity"></div>
+        <section id="packet" hidden aria-live="polite"></section>
+      </div>
+    </div>
+    <div class="transport">
+      <div class="transportBar">
+        <div class="transportTools">
+          <button id="beforeTick"></button>
+          <button id="watch"></button>
+          <button id="afterTick"></button>
+          <div id="timecode">
+            <input id="seconds" inputmode="decimal" autocomplete="off" spellcheck="false">
+            <span>/</span><span id="durationTime"></span>
+          </div>
+          <select id="rate">
+            <option value="0.25">0.25×</option>
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+            <option value="4">4×</option>
+          </select>
+        </div>
+        <div class="keySet" id="laneKey"></div>
+        <div class="castTools">
+          <button id="allTargets"></button>
+          <span class="hairline"></span>
+          <button id="prevCast"></button>
+          <button id="nextCast"></button>
+        </div>
+      </div>
+      <div id="lane">
+        <div id="ruler" aria-hidden="true"></div>
+        <svg id="curve" viewBox="0 0 1000 52" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div id="markers" aria-hidden="true"></div>
+        <div id="head" aria-hidden="true"></div>
+        <input type="range" min="0" value="0" step="1" id="frame">
+        <output id="hoverTime" hidden></output>
+      </div>
+    </div>
+  </div>
+</section>

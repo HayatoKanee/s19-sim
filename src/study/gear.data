@@ -1,0 +1,262 @@
+{
+  "adaptive": {
+    "resist": 20,
+    "regen": 3,
+    "mana_gain_percent": 15
+  },
+  "archangel": {
+    "power": 30,
+    "regen": 1
+  },
+  "belt": {
+    "hp": 150
+  },
+  "bloodthirster": {
+    "resist": 20,
+    "power": 15,
+    "attack": 15
+  },
+  "blue": {
+    "power": 15,
+    "attack": 15,
+    "regen": 6,
+    "start": 10
+  },
+  "bodyguard": {
+    "armor": 30,
+    "resist": 30
+  },
+  "bow": {
+    "speed": 10
+  },
+  "bramble": {
+    "armor": 50
+  },
+  "cloak": {
+    "resist": 20
+  },
+  "crownguard": {
+    "hp": 150,
+    "armor": 20,
+    "power": 10
+  },
+  "deathblade": {
+    "attack": 60
+  },
+  "deathcap": {
+    "power": 60
+  },
+  "dragon_claw": {
+    "resist": 60
+  },
+  "edge_of_night": {
+    "armor": 20,
+    "speed": 15,
+    "power": 10,
+    "attack": 10
+  },
+  "evenshroud": {
+    "hp": 250,
+    "resist": 20
+  },
+  "flail": {
+    "hp": 150,
+    "speed": 10,
+    "crit": 20,
+    "amp": 10
+  },
+  "flickerblades": {
+    "speed": 20,
+    "power": 10
+  },
+  "frontman": {
+    "hp": 200
+  },
+  "gambler": {
+    "speed": 55
+  },
+  "gauntlet": {
+    "power": 35,
+    "crit": 35
+  },
+  "giant_slayer": {
+    "speed": 15,
+    "power": 15,
+    "attack": 15,
+    "amp": 15
+  },
+  "gloves": {
+    "crit": 20
+  },
+  "gunblade": {
+    "power": 20,
+    "attack": 20,
+    "regen": 1
+  },
+  "hand": {
+    "power": 18,
+    "attack": 18,
+    "crit": 20,
+    "regen": 1
+  },
+  "heartsteel": {
+    "armor": 20,
+    "resist": 20,
+    "power": 15,
+    "attack": 15
+  },
+  "horn": {},
+  "infinity": {
+    "attack": 35,
+    "crit": 35
+  },
+  "ionic_emblem": {
+    "armor": 20,
+    "resist": 20,
+    "speed": 20
+  },
+  "ionic_spark": {
+    "hp": 350,
+    "resist": 35,
+    "power": 15
+  },
+  "kraken": {
+    "resist": 20,
+    "speed": 10,
+    "attack": 10
+  },
+  "last_whisper": {
+    "speed": 20,
+    "attack": 15,
+    "crit": 20
+  },
+  "morello": {
+    "hp": 150,
+    "power": 20,
+    "regen": 1,
+    "burn_seconds": 10
+  },
+  "nashor": {
+    "hp": 150,
+    "speed": 10,
+    "power": 15,
+    "crit": 20
+  },
+  "promised_vow": {
+    "hp": 175,
+    "armor": 25,
+    "resist": 25,
+    "regen": 1,
+    "start": 20,
+    "mana_gain_percent": 20
+  },
+  "quicksilver": {
+    "resist": 20,
+    "speed": 15,
+    "crit": 20
+  },
+  "radiant_edge_of_night": {
+    "armor": 40,
+    "speed": 30,
+    "power": 30,
+    "attack": 30
+  },
+  "radiant_hand": {
+    "power": 35,
+    "attack": 35,
+    "crit": 40,
+    "regen": 2
+  },
+  "radiant_shojin": {
+    "power": 35,
+    "attack": 35,
+    "regen": 2,
+    "mana_on_hit": 10
+  },
+  "radiant_sterak": {
+    "hp": 600,
+    "attack": 90
+  },
+  "radiant_stoneplate": {
+    "hp": 400,
+    "armor": 50,
+    "resist": 50
+  },
+  "rageblade": {
+    "speed": 10,
+    "power": 10
+  },
+  "red_buff": {
+    "speed": 45,
+    "amp": 3,
+    "burn_seconds": 5
+  },
+  "rod": {
+    "power": 10
+  },
+  "shojin": {
+    "power": 18,
+    "attack": 18,
+    "regen": 1,
+    "mana_on_hit": 5
+  },
+  "steadfast": {
+    "hp": 250,
+    "armor": 20,
+    "crit": 20,
+    "durability": 5
+  },
+  "sterak": {
+    "hp": 300,
+    "attack": 45
+  },
+  "stoneplate": {
+    "hp": 100,
+    "armor": 25,
+    "resist": 25
+  },
+  "sunfire": {
+    "hp": 150,
+    "armor": 20
+  },
+  "swiftstriker": {
+    "speed": 20
+  },
+  "sword": {
+    "attack": 10
+  },
+  "tear": {
+    "regen": 1
+  },
+  "thief": {
+    "hp": 150,
+    "crit": 20
+  },
+  "titan": {
+    "armor": 20,
+    "speed": 10
+  },
+  "vest": {
+    "armor": 20
+  },
+  "visage": {
+    "hp": 300,
+    "regen": 2,
+    "durability": 10,
+    "missing_hp_regen": 2
+  },
+  "void_staff": {
+    "speed": 15,
+    "power": 35,
+    "regen": 1
+  },
+  "vow": {
+    "armor": 25,
+    "resist": 25,
+    "regen": 1,
+    "start": 20
+  },
+  "warmog": {
+    "hp": 550
+  }
+}

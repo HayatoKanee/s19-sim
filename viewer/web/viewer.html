@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>S19 · Replay</title>
+<style>/*__STYLE__*/</style>
+</head>
+<body>
+<!--studio-->
+<div id="planner">
+<header class="wrap top">
+  <h1><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M2 17h6l5-11 5 11h8M3 7h5m11 0h5M9 23h10" fill="none" stroke="currentColor" stroke-width="2.5"/></svg><span id="title"></span></h1>
+  <span id="summary" class="meta"></span>
+  <button id="photos" aria-describedby="photoSummary"></button>
+  <input id="photoFiles" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden>
+  <button id="lang"></button>
+</header>
+<div class="wrap">
+  <div id="photoInfo" hidden>
+    <span id="photoSummary" role="status"></span>
+    <button id="clearPhotos"></button>
+  </div>
+  <section class="timeline">
+    <div class="nav">
+      <select id="round"></select>
+      <div class="tools">
+        <button id="prev"></button><button id="back"></button><button id="play"></button>
+        <button id="forward"></button><button id="next"></button>
+      </div>
+      <div id="trend"></div>
+    </div>
+    <div id="chart">
+      <svg id="plot" aria-hidden="true" viewBox="0 0 1200 110" preserveAspectRatio="none"></svg>
+      <input type="range" min="0" id="scrub">
+      <div id="ticks"></div>
+    </div>
+  </section>
+  <section id="matchBar" hidden>
+    <button id="runMatch"></button>
+    <select id="pace"><option>1×</option><option>2×</option><option selected>4×</option><option>8×</option><option>16×</option></select>
+    <strong id="roundKind"></strong>
+    <span id="balance"></span>
+    <button id="results"></button>
+  </section>
+  <section id="matchOdds" hidden>
+    <strong id="oddsFor"></strong>
+    <div class="oddsTrack" aria-hidden="true"><i></i><i></i><i></i></div>
+    <span id="oddsWin"></span><span id="oddsDraw"></span><span id="oddsLoss"></span>
+    <span id="oddsCost"></span>
+    <small id="oddsNote"></small>
+  </section>
+  <section id="standings" hidden></section>
+  <section id="reference" hidden>
+    <div class="refHead">
+      <strong id="referenceName"></strong>
+      <span id="recorded"></span>
+      <a id="videoLink" target="_blank" rel="noopener noreferrer"></a>
+      <button id="compare" aria-expanded="false"></button>
+    </div>
+    <div id="comparison" hidden>
+      <div id="accuracy" hidden></div>
+      <p id="comparisonNote"></p>
+      <div class="tableWrap">
+        <table><thead id="columnHeads"></thead><tbody id="observations"></tbody></table>
+      </div>
+    </div>
+  </section>
+  <main>
+    <section id="stage">
+      <div id="decisions">
+        <div id="stats"></div>
+        <div id="choices" hidden></div>
+        <div class="row section"><h2 id="actionLabel"></h2><small id="phase"></small></div>
+        <div id="actions"></div>
+        <div id="actionInfo" aria-live="polite"></div>
+      </div>
+      <div class="row boardtop">
+        <h2 id="boardLabel"></h2>
+        <small id="boardNote"></small>
+        <div class="tabs" id="tabs"><button id="plan"></button><button id="fight"></button></div>
+      </div>
+      <div class="units" id="board"></div>
+      <div id="perks" hidden></div>
+      <details id="season" hidden>
+        <summary id="seasonTitle"></summary>
+        <div id="seasonData"></div>
+      </details>
+      <div id="inspector" aria-live="polite"></div>
+      <div id="planning">
+        <div class="row section" id="bag"></div>
+        <div class="tags" id="tags"></div>
+        <div class="row section"><h2 id="benchLabel"></h2><small id="unlocked"></small></div>
+        <div class="units" id="bench"></div>
+        <div class="row section"><h2 id="shopLabel"></h2><small id="lock"></small></div>
+        <div class="units" id="shop"></div>
+      </div>
+    </section>
+    <aside>
+      <div class="row"><h2 id="rosterLabel"></h2><small id="hpLabel"></small></div>
+      <div id="roster"></div>
+      <div class="row"><h2 id="fightLabel"></h2><small id="proxy"></small></div>
+      <div id="fights"></div>
+      <section id="damagePanel">
+        <div class="row"><h2 id="damageLabel"></h2><small id="duration"></small></div>
+        <div id="damage"></div>
+      </section>
+    </aside>
+  </main>
+  <footer class="meta"><span id="note"></span><span id="keys"></span></footer>
+</div>
+</div>
+<script type="application/json" id="data">__REPORT_DATA__</script>
+<script>/*__VIEW__*/</script>
+</body>
+</html>

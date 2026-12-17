@@ -1,5 +1,7 @@
 # Blind evaluation of recorded fights
 
+> **Historical study.** These measurements and command examples refer to the [earlier implementation](https://github.com/HayatoKanee/tft-s19-sim/tree/91968508268f31e6c3874d7337df82d14a74c3c1). See the [Rust guide](rust.md) and [current validation report](status-19.1c.md) for this checkout.
+
 Use `python -m s19sim.validation` from the project root. The offline commands separate the starting board, the prediction archive, the video measurements and the final labels. Keep local recordings and generated outputs under ignored paths. The Python dependencies are available with `python -m pip install -e ".[vision]"`. Fetching also needs yt-dlp, Node and FFmpeg on PATH, or the executable paths through `--yt-dlp` and `--ffmpeg`. Scoring an archived run only needs the standard library and the package.
 
 For a stage-by-stage audit or an independent check using recorded survivors and player HP, see [mid and late game validation](stages.md).

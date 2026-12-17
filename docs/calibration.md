@@ -1,5 +1,7 @@
 # Calibrating an opening from visible meters
 
+> **Historical study.** These measurements and command examples refer to the [earlier implementation](https://github.com/HayatoKanee/tft-s19-sim/tree/91968508268f31e6c3874d7337df82d14a74c3c1). See the [Rust guide](rust.md) and [current validation report](status-19.1c.md) for this checkout.
+
 Use `measure` to read local clips and `calibrate` to compare a set of **fixed deployments** to observed health and mana. The scorer runs offline with the standard library. Provide a separate recording for an independent test if all available footage has influenced your choices.
 
 ## Numerical input

@@ -1,0 +1,454 @@
+/* A single instrument panel. Team colors always follow the viewing seat. */
+#studio {
+  --base: #10151a;
+  --surface: #161d23;
+  --raised: #242e36;
+  --line: #2d3740;
+  --sub: #c4cdd3;
+  --muted: #99aab5;
+  --text: #edf2f5;
+  --good: #6de0b2;
+  --bad: #ff918c;
+  --blue: #56b0ff;
+  --ice: #9ed5ff;
+  --gold: #ffcf78;
+  --edge: clamp(14px, 1.55vw, 32px);
+  --rail: clamp(217px, 18.2vw, 300px);
+  --details: clamp(290px, 23.5vw, 386px);
+  background: var(--base);
+  color: var(--text);
+  min-height: 100svh;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  caret-color: var(--accent);
+}
+#studio .deck {
+  display: grid;
+  min-height: 680px;
+  height: 100dvh;
+  max-width: 2050px;
+  margin: auto;
+  grid-template-rows: 60px minmax(0, 1fr) 134px;
+}
+#studio :where(button,select) {
+  color: var(--sub);
+  line-height: 1.25;
+  font-size: 13px;
+  font-weight: 550;
+  gap: 7px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  min-width: 0;
+}
+#studio :where(button,select):hover:not(:disabled) { background-color: var(--raised); color: var(--text) }
+#studio :where(button,select,input):focus-visible { outline-offset: -2px }
+#studio select { background-color: var(--surface) }
+#studio option { background-color: var(--surface); color: var(--text) }
+#studio h2 { color: var(--text); line-height: 1.25 }
+#studio .own { --team: var(--good) }
+#studio .rival { --team: var(--bad) }
+#studio .hairline { height: 20px; width: 1px; background: var(--line); margin: 0 7px }
+.deckHead, .brand, .battleSelect, .deckTools, .squadHead, .rowTitle, .focusName,
+#selected, .rating, .logHead, .packetHead, .packetPair, .transportBar, .transportTools,
+#timecode, .keySet, .keySet span, .castTools {
+  display: flex;
+  align-items: center;
+}
+.deckHead {
+  position: relative;
+  z-index: 6;
+  justify-content: space-between;
+  padding: 0 var(--edge);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.brand { color: var(--accent); gap: 9px }
+.brand span { font-size: 21px; font-weight: 700; letter-spacing: -.035em; color: var(--text) }
+.brand small { color: var(--muted); margin: 3px 0 0 2px; font-weight: 600; font-size: 12px }
+.battleSelect { gap: 1px }
+#studio #fightRound, #studio #fightSeat { font-weight: 600; font-size: 14px; color: var(--text) }
+#fightSeat { min-width: 98px }
+#studio .deckTools { gap: 5px }
+#studio #planningView { background: #27323b; color: var(--text) }
+#studio #planningView:hover { background: #34434e }
+#bindings, #packet, #arenaTip, #hoverTime {
+  background: #25313b;
+  color: var(--text);
+  box-shadow: 0 10px 34px rgb(0 0 0 / 38%);
+  position: absolute;
+  border-radius: 12px;
+  z-index: 10;
+  font-size: 13px;
+}
+#bindings { right: 14px; top: calc(100% - 3px); padding: 18px 20px; width: min(320px, 94vw) }
+#bindings h2 { margin-bottom: 12px }
+#bindings p { display: flex; justify-content: space-between; align-items: center; margin-top: 6px }
+#bindings small { display: block; margin-top: 12px; color: var(--sub) }
+#bindings kbd { padding: 2px 7px; background: #152029; color: var(--accent); font: inherit; border-radius: 5px }
+
+.workspace { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr) var(--details); min-height: 0 }
+.squads, .focusPanel { background: var(--surface); min-height: 0; position: relative; z-index: 3 }
+.squads { border-right: 1px solid var(--line); display: grid; grid-template-rows: repeat(2,minmax(0,1fr)) }
+.squads section { min-height: 0; display: flex; flex-direction: column; padding: 4px 0 6px }
+.squads section + section { border-top: 1px solid var(--line) }
+.squadHead { min-height: 34px; padding: 0 var(--edge); gap: 9px; font-size: 12px; color: var(--sub) }
+#studio .squadHead h2 { font-weight: 700; color: var(--team); font-size: 14px }
+.squadHead span:last-child { margin-left: auto; color: var(--ice) }
+.squadList, #activity, #loadout, #packet {
+  min-height: 0; overflow: auto; overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.squadList { flex: 1; display: flex; flex-direction: column }
+#studio .squadRow {
+  display: flex; justify-content: stretch; align-items: center; gap: 10px;
+  flex: 1 0 35px; max-height: 60px; min-height: 35px; width: 100%;
+  padding: 2px var(--edge); border-radius: 0; text-align: left;
+  transform: none; color: var(--text);
+}
+#studio .squadRow[aria-pressed=true] { background: #303d32; color: var(--accent) }
+.face {
+  display: grid; place-items: center; flex: none; background: #263842; color: var(--text); overflow: hidden;
+  width: clamp(28px, 3.5vh, 41px); height: clamp(28px, 3.5vh, 41px); border-radius: 6px;
+  font-size: 12px; font-weight: 600;
+}
+.face img, .badgeIcon img { width: 100%; height: 100%; display: block; object-fit: cover }
+.squadRow.target .face { outline: 1.5px dashed var(--gold); outline-offset: 1px }
+.squadRow[aria-pressed=true] .face { outline: 1.5px solid var(--accent); outline-offset: 1px }
+.rowStats { flex: 1; min-width: 0 }
+.rowTitle { gap: 6px; justify-content: space-between; margin-bottom: 4px; line-height: 1.2 }
+.rowTitle > span:first-child, .focusName h2, #lockOn b, #loadout > div > span:nth-child(2), .event .other {
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0;
+}
+.rowMp { flex: none; font-size: 12px; color: var(--ice) }
+.rowMp small { color: var(--muted); font-size: 11px; font-weight: 450 }
+.tracks { display: grid; gap: 2px }
+.tracks > span, .scale { display: flex; background: #31404d; overflow: hidden; border-radius: 2px }
+.tracks > span { height: 3px }
+.tracks i, .scale i { background: var(--team); display: block }
+.tracks .energy i, .vMp .scale i { background: var(--blue) }
+.tracks .guard, .scale .guard { background: #f0faff }
+.squadRow.down .face { filter: grayscale(1); opacity: .52 }
+.squadRow.down .rowTitle { color: var(--muted) }
+.squadRow.down .tracks { visibility: hidden }
+.squadRow.down .rowMp { color: var(--muted); font-size: 11px }
+
+.arena {
+  display: grid; place-items: center; overflow: hidden; isolation: isolate;
+  min-width: 0; min-height: 0; position: relative; container-type: size;
+  background: radial-gradient(ellipse at center, #1b2932, #10161c 77%);
+}
+#floor {
+  width: min(99cqw, 105.26cqh); aspect-ratio: 800/760; position: relative; container-type: inline-size;
+}
+#map, #aim, #actors, #impacts { position: absolute; inset: 0; width: 100%; height: 100% }
+#map .near { fill: #1d2e33; stroke: #31464d; stroke-width: 1.25 }
+#map .far { fill: #2a282f; stroke: #433f48; stroke-width: 1.25 }
+#map .equator { stroke: #6b808d; stroke-width: 2 }
+#map .centerDot { stroke: #647988; opacity: .55; stroke-width: 3; stroke-linecap: round }
+#map .axis { fill: #91a4b1; font-size: 16px; font-weight: 500; text-anchor: middle }
+#studio .pawn {
+  position: absolute; display: block; width: 8.25%; aspect-ratio: 1;
+  transform: translate(-50%, -50%); padding: 0; min-height: 0; background: #0e141a;
+  border-radius: 50%; box-shadow: 0 4px 10px rgb(1 5 10 / 55%);
+}
+.pawn .face {
+  width: 100%; height: 100%; border-radius: 50%; border: .36cqw solid var(--team);
+  font-size: 2.3cqw; line-height: 1; padding: .2cqw; background: #101a20;
+}
+.pawn .face img { border-radius: 50% }
+#studio .pawn[aria-pressed=true] .face { border-color: var(--accent) }
+.pawn::after, .pawn::before {
+  content: ""; position: absolute; pointer-events: none; border-radius: 50%;
+  inset: -.55cqw; border: .32cqw solid transparent;
+}
+#studio .pawn[aria-pressed=true]::before {
+  inset: -1.15cqw;
+  border-radius: 17%;
+  border-width: .45cqw;
+  border-color: var(--accent);
+  clip-path: polygon(0 0,26% 0,26% 9%,74% 9%,74% 0,100% 0,100% 28%,90% 28%,90% 72%,100% 72%,100% 100%,74% 100%,74% 90%,26% 90%,26% 100%,0 100%,0 72%,10% 72%,10% 28%,0 28%);
+}
+.pawn.target::after { border-color: var(--gold); border-style: dashed }
+#studio .pawn:hover::after { border-color: white }
+.pawn.casting .face { border-color: #ffd068 }
+.pawn.casting::after { border-color: #ffd068; border-style: solid }
+.pawn .tracks {
+  position: absolute; width: 104%; left: -2%; bottom: -1.45cqw; padding: .23cqw;
+  background: #0b1015; gap: .19cqw; border-radius: .35cqw;
+}
+.pawn .tracks > span { height: .64cqw; border-radius: .08cqw; background: #293541 }
+.pawn .tracks .energy { height: .58cqw }
+.rating { color: var(--gold); gap: 1px }
+.pawn .rating {
+  position: absolute; top: -1.14cqw; left: 50%; transform: translateX(-50%); padding: .2cqw .44cqw;
+  border-radius: .55cqw; background: #0e1820; gap: .15cqw;
+}
+.pawn .rating svg { width: 1.42cqw; height: 1.42cqw }
+.dots {
+  position: absolute; display: flex; flex-direction: column; gap: .25cqw;
+  top: 46%; right: -.42cqw; transform: translateY(-50%); border-radius: .45cqw;
+  background: #10151a; padding: .29cqw;
+}
+.dots i { width: .82cqw; height: .82cqw; background: var(--gold); border-radius: .12cqw }
+.dots .provisional { background: #dfbaff }
+#aim, #impacts { pointer-events: none; overflow: visible }
+#aim .primary { color: var(--accent) }
+#aim .aux { color: #afbdc9; opacity: .72 }
+#aim .under { stroke-width: 7; stroke: #12191e; opacity: .84 }
+#aim .line { stroke-width: 3.5; stroke: currentColor }
+#aim .aux.line { stroke-width: 2; stroke-dasharray: 6 5 }
+#aim .pointer { fill: currentColor; stroke: #12191e; stroke-width: 3; stroke-linejoin: round; paint-order: stroke fill }
+#impacts span {
+  position: absolute;
+  transform: translate(-50%, -194%); font-size: 2.85cqw; font-weight: 800; line-height: 1;
+  font-variant-numeric: tabular-nums; -webkit-text-stroke: .64cqw #0f1419; paint-order: stroke fill;
+}
+.incoming { color: #ffaba2 }
+.outgoing { color: #ffdf81 }
+#verdict {
+  position: absolute; bottom: 13px; left: 50%; transform: translateX(-50%);
+  padding: 8px 18px; color: var(--accent); background: #18232a;
+  font-size: 14px; font-weight: 700; white-space: nowrap; border-radius: 6px;
+}
+#arenaTip { pointer-events: none; padding: 10px 13px; max-width: min(310px, 94%); line-height: 1.6 }
+
+.focusPanel {
+  display: flex; flex-direction: column; min-width: 0;
+  border-left: 1px solid var(--line); padding-top: 18px;
+}
+#selected, #vitals, #loadout, #lockOn, .logHead { margin-inline: var(--edge) }
+#selected { gap: 13px }
+#selected .face { width: 57px; height: 57px; border-radius: 10px }
+#selected > div { min-width: 0 }
+.focusName { gap: 9px }
+#studio .focusName h2 { font-size: 21px; font-weight: 650; letter-spacing: -.018em }
+#selected p { margin-top: 5px; color: var(--sub); font-size: 13px }
+#selected p span { color: var(--team) }
+#selected p b { color: var(--text) }
+#vitals { padding: 13px 0 10px; --team: var(--good) }
+#selected.rival + #vitals { --team: var(--bad) }
+.vHp, .vMp { margin-bottom: 7px; font-size: 13px }
+.vHp > div:first-child, .vMp > div:first-child, .sums {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 6px;
+}
+.vHp > div > b { color: var(--team); font-weight: 600 }
+.vMp > div > b { color: var(--ice); font-weight: 600 }
+.vHp b, .vMp b { font-size: 14px; font-weight: 650 }
+.shieldNum { color: #ebf8ff; font-size: 12px }
+.scale { margin-top: 3px; height: 7px }
+.sums { margin-top: 13px }
+.sums span { display: inline-flex; gap: 6px; align-items: baseline }
+.sums b { font-size: 13px; font-weight: 600 }
+#loadout {
+  display: grid; gap: 6px; align-items: center; border-block: 1px solid var(--line);
+  padding-block: 12px; font-size: 13px; color: var(--sub); max-height: 124px; flex: none;
+}
+#momentLink { display: block; margin-top: 12px; color: var(--accent); text-underline-offset: 3px }
+#packet .jumpLaunch { margin-top: 8px; color: var(--accent); background: #16232b; width: 100% }
+#packet .packetPair b { text-align: right; overflow-wrap: anywhere; max-width: 67% }
+#loadout .components { display: flex; gap: 3px; margin-left: auto }
+#loadout .components .badgeIcon { width: 18px; height: 18px }
+#loadout > div { display: flex; align-items: center; gap: 10px; min-width: 0 }
+.badgeIcon, #perks .badgeIcon, .tags .badgeIcon {
+  display: inline-grid; place-items: center; box-sizing: border-box; background: #35434f; padding: 0;
+  flex: none; border-radius: 4px; overflow: hidden; vertical-align: middle;
+  width: 23px; height: 23px; line-height: 1; color: #f3d28e; font-size: 11px; font-weight: 650;
+}
+#perks .badgeIcon, .tags .badgeIcon { margin-right: 4px }
+.gear .badgeIcon { width: 19px; height: 19px; font-size: 10px }
+#studio #lockOn {
+  color: var(--sub); gap: 8px; padding-inline: 0; font-weight: 500; text-align: left;
+  min-height: 49px; flex: none;
+}
+#studio #lockOn:hover:enabled { background: none }
+#studio #lockOn:disabled { opacity: 1 }
+#lockOn > svg { color: var(--gold) }
+#lockOn span:nth-child(2) { margin-right: auto }
+#lockOn b { color: var(--text); font-weight: 600 }
+#lockOn:hover:enabled b { color: var(--accent) }
+#lockOn .face { width: 25px; height: 25px; border-radius: 5px }
+#lockOn small { color: var(--sub) }
+.logHead { justify-content: space-between; padding-top: 10px; margin-bottom: 4px; border-top: 1px solid var(--line) }
+#studio #logFilter { color: var(--sub); padding: 4px 6px; font-size: 12px; min-height: 30px }
+#activity { position: relative; flex: 1; padding-bottom: 8px; scroll-padding-block: 20px }
+#studio .event {
+  width: 100%; display: grid; text-align: left; padding: 4px var(--edge); border-radius: 0;
+  grid-template-columns: 42px 14px minmax(49px, auto) minmax(0, 1fr) auto; gap: 7px;
+  font-size: 12px; font-weight: 500; line-height: 1.35; min-height: 30px;
+  color: var(--text); transform: none;
+}
+.event time { color: var(--sub); font-variant-numeric: tabular-nums }
+.event .other { color: var(--sub) }
+#studio .event.future, #studio .event.future .other, #studio .event.future time { color: var(--muted) }
+#studio .event.now { background: #283631 }
+#studio .event.now time { color: var(--accent); font-weight: 650 }
+#studio .event:hover { background: #303d47 }
+.event > svg, .keySet .attack svg { color: var(--sub) }
+.cast svg, .lock svg, .effect svg, .event .physical { color: var(--gold) }
+.taken svg, .out svg { color: var(--bad) }
+.hit svg { color: var(--good) }
+.event .magic { color: var(--ice) }
+.event .true { color: white }
+.noEvents { margin: 12px var(--edge); font-size: 13px; color: var(--muted) }
+#packet {
+  right: 10px; left: 10px; bottom: 10px; max-height: calc(100% - 24px);
+  padding: 10px 16px 15px;
+}
+.packetHead, .packetPair { justify-content: space-between; gap: 8px; padding-block: 3px }
+.packetHead { margin-bottom: 6px; border-bottom: 1px solid #40515f }
+.packetPair > span { color: var(--sub) }
+.packetPair b { font-weight: 600 }
+
+.transport { border-top: 1px solid var(--line); padding: 0 var(--edge) 12px; background: var(--surface); z-index: 4 }
+.transportBar { height: 58px; justify-content: space-between; gap: 12px }
+.transportTools, .castTools { gap: 2px }
+#studio #watch { color: #1b2b10; background: var(--accent); border-radius: 50%; width: 38px; min-height: 38px }
+#studio #watch:hover { background: #dcffa8 }
+#studio :is(#prevCast,#nextCast) { font-size: 12px }
+#nextCast { flex-direction: row-reverse }
+#studio #allTargets[aria-pressed=true] { background: #34432c; color: var(--accent) }
+#timecode { color: var(--muted); font-size: 13px; font-weight: 500; gap: 6px; margin-inline: 3px 12px }
+#studio #seconds {
+  color: var(--text); background: transparent; width: 6.1ch; height: 32px;
+  cursor: text; font-size: 18px; font-weight: 650; text-align: center;
+  border: none; border-radius: 4px; padding: 0; font-variant-numeric: tabular-nums;
+}
+#studio #seconds:hover { background: var(--raised) }
+#studio #rate { padding: 3px 6px; background: var(--raised); font-size: 12px; min-height: 30px }
+.keySet { gap: 16px; font-size: 12px; color: var(--sub) }
+.keySet span { gap: 5px }
+.mana svg { color: var(--blue); stroke-width: 3 }
+#lane { position: relative; height: 59px; margin-inline: 6px; background: #10171e; border-radius: 4px }
+#ruler, #curve, #markers { position: absolute; inset: 0; width: 100%; height: 100% }
+#curve, #markers { top: 15px; height: calc(100% - 15px) }
+#ruler span {
+  color: var(--muted); font-size: 11px; font-weight: 500; line-height: 1.25;
+  position: absolute; height: 100%; padding-left: 4px; border-left: 1px solid #30404c; padding-top: 1px;
+}
+#curve .area { fill: #349cff; opacity: .13 }
+#curve .manaLine { fill: none; stroke: var(--blue); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke }
+#markers span { position: absolute; transform: translateX(-50%); top: 0 }
+#markers .cast, #markers .out {
+  background: #161d23; border-radius: 3px; padding: 1px; top: -1px; z-index: 1;
+}
+#markers .attack { height: 9px; width: 2px; top: auto; bottom: 0; background: var(--sub) }
+#markers .hit { width: 5px; height: 5px; border-radius: 50%; background: var(--good); top: auto; bottom: 3px }
+#markers .sample { width: 8px; height: 8px; top: auto; background: var(--ice); border-radius: 50%; transform: translate(-50%, 50%) }
+#studio #frame {
+  display: block; position: absolute; width: calc(100% + 12px); height: 100%; inset: 0 -6px;
+  appearance: none; background: transparent; cursor: ew-resize; margin: 0;
+  border: none; padding: 0; z-index: 3; touch-action: pan-y;
+}
+#frame::-webkit-slider-thumb { appearance: none; width: 12px; height: 100%; background: transparent }
+#frame::-moz-range-thumb { width: 12px; height: 100%; background: transparent; border: none }
+#frame::-moz-range-track { background: transparent }
+#head { position: absolute; width: 2px; top: -2px; bottom: -3px; background: var(--accent); z-index: 2; transform: translateX(-50%) }
+#head::before {
+  content: ""; position: absolute; top: -3px; left: -5px; width: 12px; height: 11px;
+  background: var(--accent); clip-path: polygon(0 0,100% 0,100% 55%,50% 100%,0 55%);
+}
+#hoverTime { bottom: 110%; padding: 5px 10px; pointer-events: none; font-size: 12px; border-radius: 6px }
+@media (prefers-reduced-motion: no-preference) {
+  .pawn.casting::after { animation: release .25s cubic-bezier(.16, 1, .3, 1) forwards }
+  @keyframes release {
+    from { transform: scale(.92); opacity: 1 }
+    to { transform: scale(1.36); opacity: .25 }
+  }
+}
+
+@media (max-height: 820px) {
+  #studio .deck { grid-template-rows: 54px minmax(0, 1fr) 121px }
+  .transportBar { height: 53px }
+  #lane { height: 55px }
+  .focusPanel { padding-top: 14px }
+  #selected .face { width: 50px; height: 50px }
+  #loadout { gap: 4px; padding-block: 9px; max-height: 106px }
+  #vitals { padding: 8px 0 }
+  .sums { margin-top: 8px }
+  #studio #lockOn { min-height: 40px }
+  .logHead { padding-top: 5px }
+  .squadHead { min-height: 28px }
+  #studio .squadRow { min-height: 33px; flex-basis: 33px }
+}
+@media (max-width: 1130px) {
+  #studio { --rail: 196px; --details: 266px; --edge: 12px }
+  #studio .squadRow { gap: 7px; font-size: 12px }
+  #studio .event { gap: 5px }
+  #studio .keySet { gap: 9px }
+  #studio :is(#prevCast,#nextCast) span { display: none }
+}
+@media (max-width: 960px) {
+  #studio .deck { height: auto; grid-template-rows: 54px auto 120px auto }
+  .workspace { display: contents }
+  .arena { grid-area: 2 / 1; height: clamp(495px, 100dvh - 174px, 700px) }
+  .focusPanel { grid-area: 2 / 2; max-height: clamp(495px, 100dvh - 174px, 700px) }
+  #studio .deck { grid-template-columns: minmax(0, 1fr) 285px }
+  .deckHead, .transport { grid-column: 1 / -1 }
+  .squads { grid-area: 4 / 1 / 5 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto; border-block: 1px solid var(--line) }
+  .squads section + section { border-top: none; border-left: 1px solid var(--line) }
+  #studio .squadRow { min-height: 40px; flex-basis: 40px }
+  .squadList { overflow: visible }
+  .squads .face { width: 31px; height: 31px }
+  #studio .brand small, #studio .keySet, #studio #planningView span { display: none }
+  .transportBar { height: 54px }
+  #lane { height: 54px }
+}
+@media (max-width: 700px) {
+  #studio .deck { display: flex; flex-direction: column; min-height: 100svh }
+  #studio .deckHead { flex-wrap: wrap; padding: 0 10px 5px; gap: 0 5px; order: 0 }
+  .brand span { font-size: 18px }
+  .brand { gap: 6px }
+  .brand svg { width: 26px }
+  .battleSelect { order: 3; justify-content: center; width: 100% }
+  #studio .deckTools { gap: 0; height: 46px }
+  #studio #planningView span { display: inline }
+  .arena { order: 1; width: 100%; height: min(96vw, 63svh); min-height: 284px }
+  .transport { order: 2; padding: 2px 10px 12px }
+  .focusPanel { order: 3; max-height: none; border-left: none; border-top: 1px solid var(--line); padding-block: 12px 0 }
+  .squads { order: 4 }
+  #studio .squadRow { padding: 2px 8px }
+  #studio .squadRow .face { width: 25px; height: 25px }
+  #studio .rowMp small { font-size: 10px }
+  .rowMp { font-size: 11px }
+  #studio .squadHead { padding: 0 8px }
+  .focusPanel #activity { flex: none; height: 207px }
+  #studio .event { min-height: 36px; gap: 9px; font-size: 13px }
+  .transportBar { gap: 4px }
+  .castTools, .transportTools { gap: 0 }
+  #studio .castTools button, #studio .transportTools button { padding-inline: 7px; min-height: 38px }
+  .castTools .hairline, #studio #allTargets span { display: none }
+  #studio #watch { min-height: 34px; width: 34px }
+  #studio #rate { padding-inline: 3px; min-height: 32px; width: 50px }
+  #timecode { margin: 0 5px 0 0; gap: 2px; font-size: 12px }
+  #studio #seconds { font-size: 16px }
+  #studio #ruler span:not(:nth-child(3n+1)) { display: none }
+  #selected .face { width: 44px; height: 44px; border-radius: 7px }
+  #studio .focusName h2 { font-size: 18px }
+  #selected p { font-size: 12px; margin-top: 3px }
+  #studio #vitals { display: grid; grid-template-columns: repeat(2, 1fr); column-gap: 14px; padding: 8px 0 }
+  .sums { grid-column: span 2; margin-top: 1px }
+  .scale { height: 6px }
+  #loadout { grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr)); max-height: none; padding-block: 9px }
+  #loadout .components { display: none }
+  #loadout > div { font-size: 12px; gap: 6px }
+  #studio #lockOn { min-height: 41px }
+  .logHead { padding-top: 4px }
+  #packet { position: fixed; inset: auto 8px 8px; max-height: min(80svh, 495px) }
+  #arenaTip { display: none }
+  .dots i { width: 1.05cqw; height: 1.05cqw }
+  .pawn .tracks > span { height: .74cqw }
+  .pawn .tracks .energy { height: .72cqw }
+  .pawn .rating svg { width: 1.8cqw; height: 1.8cqw }
+}
+@media (max-width: 385px) {
+  #studio #durationTime, #timecode > span, #studio #planningView span { display: none }
+  .rowMp small { display: none }
+  #studio .battleSelect button, #studio .battleSelect select { padding-inline: 5px }
+  .vHp b, .vMp b, .shieldNum { font-size: 11px }
+}
+
+@media (max-width: 375px) {
+  #studio .brand span { font-size: 17px }
+  #studio .deckHead { padding-inline: 5px }
+  #studio .castTools button, #studio .transportTools button { padding-inline: 5px }
+}

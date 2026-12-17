@@ -1,5 +1,7 @@
 # Combat rule checks
 
+> **Historical study.** These measurements and command examples refer to the [earlier implementation](https://github.com/HayatoKanee/tft-s19-sim/tree/91968508268f31e6c3874d7337df82d14a74c3c1). See the [Rust guide](rust.md) and [current validation report](status-19.1c.md) for this checkout.
+
 ## Client baseline
 
 The default CLI profile `client` uses `s19.1c-roles-v4`. The archived `client-v3` profile retains `s19.1c-roles-v3` for replay. The offline target is fixed. To check an installation, pass its root directory to `audit-client`. It reads `TFT/Engine/Build/Build.version` and fails on a missing or different build. A matching build verifies the 19.1 release. It cannot establish the active server hotfix.

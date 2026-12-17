@@ -1,5 +1,7 @@
 # Season trial for 19.1C
 
+> **Historical study.** These measurements and command examples refer to the [earlier implementation](https://github.com/HayatoKanee/tft-s19-sim/tree/91968508268f31e6c3874d7337df82d14a74c3c1). See the [Rust guide](rust.md) and [current validation report](status-19.1c.md) for this checkout.
+
 Select `--profile season` in `run`, `profile=SEASON` in Python or `--model season` in `probe`, `calibrate` and `odds`. The serialized profile is `s19.1c-season-v1`. The default client model and archived replays retain their original match transitions.
 
 This profile tests hypotheses from the [19.1C numeric tables](https://www.littlebuddybot.com/en/set/), [Collab groups](https://www.littlebuddybot.com/en/collab-groups/) and [instrument guide](https://www.hexandroll.com/en/guides/tft-baron-nashor-guide/). It has no live client integration. The four-tick clock, proc order and shop assumptions need independent observations.
@@ -43,7 +45,7 @@ Eight baseline policies, seeds 19 through 118, completed 100 matches with checks
 | 90 | 0 | 9 fights with instrument purchases |
 | 93 | 1 | 1 fight |
 
-The [controlled tests](../tests/test_season_economy.py) start the cumulative counts at zero with chosen level-ten boards and the required shop budget. The inspiration test fixes a compatible group. These fixtures establish that code paths are reachable. They do not estimate natural unlock rates. The 100-match run never unlocked 24, 31, 32, 71, 79, 82, 84, 85, 90 or 92.
+The [controlled tests](https://github.com/HayatoKanee/tft-s19-sim/blob/91968508268f31e6c3874d7337df82d14a74c3c1/tests/test_season_economy.py) start the cumulative counts at zero with chosen level-ten boards and the required shop budget. The inspiration test fixes a compatible group. These fixtures establish that code paths are reachable. They do not estimate natural unlock rates. The 100-match run never unlocked 24, 31, 32, 71, 79, 82, 84, 85, 90 or 92.
 
 ## Recorded openings
 
@@ -51,7 +53,7 @@ Start from the [opening format](season.md). Use only fields observed before comb
 
 | Field | Value |
 | --- | --- |
-| `collab` | One complete numeric guest group shared by the lobby. For example, `[10,17,18,44,47,74]`. Possible groups are in [season_rules.py](../s19sim/season_rules.py). |
+| `collab` | One complete numeric guest group shared by the lobby. For example, `[10,17,18,44,47,74]`. Possible groups are in [season_rules.py](https://github.com/HayatoKanee/tft-s19-sim/blob/91968508268f31e6c3874d7337df82d14a74c3c1/s19sim/season_rules.py). |
 | `left_band`, `right_band` | Unique instrument tiers already purchased, such as `[1,3]`. The team bonus requires key 43 on the field. |
 | `left_instruments`, `right_instruments` | Empty local board cells. These placements are independent of the shop collection. |
 

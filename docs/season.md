@@ -1,5 +1,7 @@
 # Recorded opening effects
 
+> **Historical study.** These measurements and command examples refer to the [earlier implementation](https://github.com/HayatoKanee/tft-s19-sim/tree/91968508268f31e6c3874d7337df82d14a74c3c1). See the [Rust guide](rust.md) and [current validation report](status-19.1c.md) for this checkout.
+
 This offline experiment uses the [19.1C public reference](https://www.littlebuddybot.com/en/set/) for numeric item and augment effects. The [patch notes](https://teamfighttactics.leagueoflegends.com/en-us/news/game-updates/teamfight-tactics-patch-19-1/) help distinguish hotfixes. The contact order, additive stacking and rounding below are modeling assumptions. No game data downloads are needed to run the example.
 
 Save this synthetic input to `local/example.json` and run `python -m s19sim odds local/example.json --seeds 100 --out local/example.html`. A single board, an array of boards and the registered openings format are supported. Use a fresh output path.
@@ -40,7 +42,7 @@ Use [the season trial](season-trial.md) to carry a subset of these effects into 
 | `espresso`, `cry_me_a_river` | Combat effect only. Record components actually equipped in `gear`. |
 | `armor`, `focus`, `vigor`, `haste`, `savings`, `study`, `grant` | Original research upgrades. The last three have no isolated combat effect. |
 
-See the [item ID mappings](../s19sim/validation/opening_check.py) and [numeric deltas](../s19sim/gear.py). An ID mapping means that an effect is modeled. Recognition accuracy and combat fidelity require separate checks.
+See the [item ID mappings](https://github.com/HayatoKanee/tft-s19-sim/blob/91968508268f31e6c3874d7337df82d14a74c3c1/s19sim/validation/opening_check.py) and [numeric deltas](https://github.com/HayatoKanee/tft-s19-sim/blob/91968508268f31e6c3874d7337df82d14a74c3c1/s19sim/gear.py). An ID mapping means that an effect is modeled. Recognition accuracy and combat fidelity require separate checks.
 
 - Use `thief` with both visible rolls already equipped at second zero. An unidentified roll stays an explicit limitation. The reader rejects an incomplete set of rolls.
 - The first packet applies `last_whisper` or `void_staff` before mitigation. A shorter application does not shorten the remaining shred. Burn ticks do not refresh either effect.
