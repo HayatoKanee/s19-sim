@@ -4,7 +4,7 @@ use crate::{art, Error, Options};
 use s19sim::{
     replay,
     rules::{RECIPES, RULES},
-    season::{catalog::CARDS, quests::COLLABS},
+    season::{catalog::CARDS, lobby::Profile, quests::COLLABS},
 };
 use serde_json::{json, Value};
 use std::{
@@ -240,7 +240,11 @@ pub fn read(input: impl BufRead, options: &Options) -> Result<Value, Error> {
         return Err("recording has no decisions".into());
     }
     let (start, seat) = select(&rounds, options)?;
-    let season = trace.header["experiment"] == "season-19.1c";
+    let profile = match trace.season_profile {
+        Some(Profile::SharedOrbsV2) => "Season v2",
+        Some(Profile::PerSeatV1) => "Season",
+        None => "Client v4",
+    };
     let units = &RULES.units;
     let stats = units
         .iter()
@@ -255,7 +259,7 @@ pub fn read(input: impl BufRead, options: &Options) -> Result<Value, Error> {
                 .collect::<Vec<_>>()
         })
         .collect::<Vec<_>>();
-    let mut data = json!({"profile":if season {"Season"}else{"Client v4"},"patch":"19.1C","season":season,
+    let mut data = json!({"profile":profile,"patch":"19.1C","season":trace.season_profile.is_some(),
         "seed":trace.header["seed"].to_string(),"start":start,"seat":seat,"lang":options.lang,"result":trace.result,
         "actions":actions,"damageColumns":COLUMNS,"tactical":true,"fullMatch":true,"ticksPerSecond":4,"overtime":120,
         "baseStats":stats,"cost":units.iter().map(|s|s.cost).collect::<Vec<_>>(),

@@ -3,7 +3,7 @@
 //! No catalog, pictures, UI runtime, or policy is needed here.
 use crate::{
     game::{Capture, Game},
-    season::lobby::Config,
+    season::lobby::{Config, Profile},
 };
 use serde_json::{json, Value};
 use std::io::BufRead;
@@ -11,6 +11,8 @@ use std::io::BufRead;
 pub type Error = Box<dyn std::error::Error>;
 #[derive(Debug)]
 pub struct Verified {
+    /// None for the client-v4 comparison profile.
+    pub season_profile: Option<Profile>,
     pub header: Value,
     pub result: Value,
 }
@@ -50,8 +52,15 @@ fn difference(a: &Value, b: &Value, path: &str) -> Option<String> {
     None
 }
 pub fn season_header(seed: i64, mode: Capture, cfg: &Config, game: &Game) -> Value {
-    json!({"experiment":"season-19.1c","seed":seed,"options":cfg,
-        "sampled":game.season_draw(),"frames":mode==Capture::Frames})
+    // Keep a single version marker in the historical experiment field.
+    let mut options = json!(cfg);
+    options.as_object_mut().unwrap().remove("profile");
+    let mut h = json!({"experiment":cfg.profile,"seed":seed,"options":options,
+        "sampled":game.season_draw(),"frames":mode==Capture::Frames});
+    if let Some(rows) = game.shared_loot_rows() {
+        h["shared_loot_rows"] = json!(rows);
+    }
+    h
 }
 
 /// Retain no rows when checking a file or a pipe.
@@ -85,8 +94,14 @@ fn read(
     } else {
         Capture::Frames
     };
-    let mut game = if h["experiment"] == "season-19.1c" {
-        let options: Config = serde_json::from_value(h["options"].clone())?;
+    let season_profile = h
+        .get("experiment")
+        .cloned()
+        .map(serde_json::from_value)
+        .transpose()?;
+    let mut game = if let Some(profile) = season_profile {
+        let mut options: Config = serde_json::from_value(h["options"].clone())?;
+        options.profile = profile;
         let game = Game::season(seed, options.clone())?;
         if let Some(diff) = difference(&h, &season_header(seed, mode, &options, &game), "header") {
             return Err(format!("line 1 {diff}").into());
@@ -142,6 +157,7 @@ fn read(
                 return Err("trailing rows".into());
             }
             return Ok(Verified {
+                season_profile,
                 header: h,
                 result: actual,
             });

@@ -22,6 +22,13 @@ $sim = ".\target\release\s19sim.exe"
 - `bench-season` 单线程跑无渲染八人局。`bench-calibrated` 跑 8 对 8、无装备、中性配置的战斗。对应旧模式基准是 `bench` 与 `bench-combat`。命令的两个数字参数是首个种子和次数。比较速度时保持构建配置、机器和输入相同，另查 `ticks`、`decisions` 和 `checksum`。
 - 单独指定开局、核对伤害、首施时间与命中目标，见[战斗与抗性核对](calibration-19.1c.md)。赛季不接受根据最终胜负反推的开局参数。
 
+### 新局和旧回放
+
+- 新局默认采用 `season-19.1c-v2`。每阶段的基础法球数量、品质和直接散件数量全局共享。每名存活玩家独立开球，具体金币、弈子与装备仍可能不同。迅捷蟹、增幅节拍及个人强化的额外发奖沿用各自的逻辑。
+- 已保存的 JSONL 用 `replay` 或 `s19view` 直接读取。头部的 `experiment` 决定规则。原来的 `season-19.1c` 保留每个座位分别抽组合的顺序。精简回放根据动作重建战斗，完整回放还逐帧校验。客户端对照组 `s19sim/4` 保持原样。
+- 只有种子和选项时，重跑旧局要保留原策略和输入，并在选项中加入 `"profile":"season-19.1c"`。原先没传配置文件的对局可直接使用[旧版配置](../examples/season-per-seat-v1.json)。同一随机种子按新规则开局，名次可能改变。
+- 新回放将指定行保存在 `options.loot_rows`，把四个阶段实际选定的组合行写入 `shared_loot_rows`，无结算的阶段写 `null`。复核会由原始输入重算这些行。策略只能看到已经发放的个人掉落记录，无法从观测提前读取未来组合。
+
 ## 选择输入方式
 
 未提供选项文件时，命令行使用 `Config::tables()`。可传 JSON 文件，或用 `-` 从标准输入读取。[示例](../examples/season-19.1c.json)固定了增幅节拍、三轮强化档位、两名玩家的部分选择、一次骰子和金蛋结果。未写出的座位按相同公共档位独立选择。
@@ -96,7 +103,8 @@ $sim = ".\target\release\s19sim.exe"
 
 - [奇遇](https://www.tftiq.com/en/tables/encounter-odds)与[强化组合](https://www.tftiq.com/en/tables/augment-odds)有 19.1 日期标记。对照[奇遇明细](https://tftacademy.com/tools/tables/encounter-odds)及[强化明细](https://tftacademy.com/tools/tables/augment-tier-odds)，25 项奇遇和 18 种三轮组合分别用 133、109 张整数票复现显示比例。整数票由公开比例反推，实际服务器抽签方式未知。先按仍有兼容组合的奇遇抽样，再从符合强制档位和观测的组合中抽取一组三轮档位。奇遇互斥参考[公开排除项](https://tftflow.com/tables/set19/encounter-odds)，超级巨星沿用 [Riot 19.1](https://teamfighttactics.leagueoflegends.com/en-us/news/game-updates/teamfight-tactics-patch-19-1/) 的每两场发放。
 - [增幅节拍](https://tftez.gg/info/beat-drop/)按普通 82%、高额 18% 组合各自子表，16 项精确至千分位。另见 [LoLChess](https://lolchess.gg/rewards/set19/beat-drop?hl=en)。不同四费或五费的指定礼包在备战区满时延迟发放并保留已抽身份。
-- [19.1C 回合掉落](https://tftez.gg/info/rounds-loot/)给出 4 个阶段的普通和高额子表。高额阶段数 0 至 4 的细分值为 63%、30%、5.8%、1%、0.2%，交叉参照 [19.1B 掉落说明](https://tft-boost.net/tierlist/loot-orbs)。当前假设同一局共享高额阶段，在同一数量的阶段子集中等概率抽取，再按座位单独抽奖。只有指定已观测行才限制同一阶段的物品组合。第 1 阶段的奖励合并到 1-4，第 2 至 4 阶段合并到每阶段末。散件总量边际表只用于对照。
+- [19.1C 回合掉落](https://tftez.gg/info/rounds-loot/)给出 4 个阶段的普通和高额子表。高额阶段数 0 至 4 的细分值为 63%、30%、5.8%、1%、0.2%，交叉参照 [19.1B 掉落说明](https://tft-boost.net/tierlist/loot-orbs)。模型在同一数量的阶段子集中等概率选择高额阶段，已知组合会限制可选范围。服务器的具体抽样过程仍待核对。
+- [Riot 的法球分配说明](https://teamfighttactics.leagueoflegends.com/en-gb/news/game-updates/teamfight-tactics-patch-14-5-notes/)与 [19.1 掉落表](https://www.littlebuddybot.com/zh/19.1/loot-distribution/)支持全局共享数量和品质、个人分别开球。v2 每阶段用独立随机流选一行，按[基础奖励表](https://tftez.gg/info/loot-orbs/)分别开球。第 1 阶段的奖励仍合并到 1-4，第 2 至 4 阶段在 2-7、3-7、4-7 结算。尚未模拟按每只野怪死亡时点发奖，散件总量边际表只用于对照。
 - [订阅](https://www.tftclimb.com/en/cheatsheet/tft-gold-subscription)、[迅捷蟹](https://tftez.gg/info/scuttle-party/)、[魔法骰子](https://tftflow.com/tables/set19/magic-roll)、[卡包](https://tftflow.com/tables/set19/booster-box)、[金蛋](https://tftacademy.com/tools/tables/the-golden-egg)和[混沌召唤](https://tftacademy.com/tools/tables/call-to-chaos)的跨版本资料存在差异。动态网页会更新，重跑只读取编译进程序的参数。
 
 ## 复现检查

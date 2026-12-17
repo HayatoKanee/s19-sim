@@ -9,6 +9,18 @@ target/release/s19sim replay match.jsonl
 target/release/s19view match.jsonl --out replay.html --round 4-1 --seat 1
 ```
 
+## Which rules does a replay use?
+
+A saved trace carries its own version. Pass the file directly to `s19sim replay` or `s19view`. Both verify the actions and outcome using that version. A compact trace regenerates frames from the recorded actions. A full trace also checks each stored frame.
+
+| Viewer label | Trace identifier | Base PvE drops |
+| --- | --- | --- |
+| Season v2 | `season-19.1c-v2` | One bundle per stage for the lobby. Players open their own orbs. |
+| Season | `season-19.1c` | Each seat draws its own bundle unless an input row fixes it. |
+| Client v4 | `s19sim/4` | Separate comparison model. |
+
+A new match uses Season v2 by default. The same seed can produce a different match under another profile. To recreate the [README fight](../README.md#replay-this-fight), append `examples/season-per-seat-v1.json` after `baseline` in the `season-compact` command above. Keep the same seed, policy and any original options when recreating older runs.
+
 ## Replay controls
 
 Open the HTML file locally. It has no remote dependencies. The viewer verifies every recorded decision and settlement before writing a report. With compact traces, it also regenerates the missing combat frames using the recorded actions and seed. It refuses to overwrite an existing document.

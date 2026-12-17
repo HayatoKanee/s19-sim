@@ -149,6 +149,29 @@ pub fn loot_row(stage: usize, mask: u8, rng: &mut Random) -> Option<u16> {
     }
     choose(stage_table(stage - 1, mask), rng)
 }
+/// Resolve the private lobby copy only, after conditioning the high-stage
+/// mask on the original observations. Each stage has its own stream so
+/// pinning one row cannot consume a draw from another stage or a seat.
+pub(crate) fn resolve_loot_rows(
+    rows: &mut Vec<Option<u16>>,
+    seed: i64,
+    draw: Option<&Draw>,
+) -> Result<(), &'static str> {
+    rows.resize(4, None);
+    for (index, row) in rows.iter_mut().enumerate() {
+        let stage = index + 1;
+        if row.is_some() || (draw.is_none() && stage > 2) {
+            continue;
+        }
+        let mut rng = Random::named(&format!("{seed}/season/tables/loot/{stage}"));
+        *row = Some(match draw {
+            Some(d) => loot_row(stage, d.high_stages, &mut rng).ok_or("missing loot table")?,
+            None => table(&format!("loot_{stage}"))?.draw(&mut rng)?.row,
+        });
+    }
+    Ok(())
+}
+
 pub fn beat_row(rng: &mut Random) -> u16 {
     let weights: [Choice; 16] = std::array::from_fn(|i| (56 + i as u16, BEAT[i]));
     choose(&weights, rng).unwrap()

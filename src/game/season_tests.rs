@@ -1,3 +1,4 @@
+mod loot;
 mod unlocks;
 use super::*;
 use crate::combat::InstrumentCoverage;
@@ -50,12 +51,16 @@ fn sampled_season_repeats_when_captured_and_never_leaks_later_upgrade_draws() {
         for s in row["samples"].as_array().unwrap() {
             let o = &s["observation"];
             assert!(o.get("sampled").is_none() && o["season"].get("high_stages").is_none());
+            for key in ["loot_rows", "shared_loot_rows"] {
+                assert!(o.get(key).is_none() && o["season"].get(key).is_none());
+            }
         }
         for p in &a.players {
             let c = p.career.as_ref().unwrap();
             assert!(!c.pending_rewards.iter().any(|r| r == "beat_drop"));
             max_loot = max_loot.max(c.capture_loot.len());
             for (n, drop) in c.capture_loot.iter().enumerate() {
+                assert_eq!(a.shared_loot_rows().unwrap()[n], Some(drop.row));
                 let high = a.season_draw().unwrap().high_stages & (1 << n) != 0;
                 assert_eq!(
                     crate::season::sampling::HIGH[n]

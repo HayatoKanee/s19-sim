@@ -8,9 +8,8 @@ use s19sim::{
 use serde_json::{json, Value};
 use std::io::Write;
 
-fn recording() -> Vec<u8> {
+fn recording(cfg: Config) -> Vec<u8> {
     let mut buf = Vec::new();
-    let cfg = Config::tables();
     let mut game = Game::season(19, cfg.clone()).unwrap();
     let capture = Capture::Compact;
     writeln!(buf, "{}", season_header(19, capture, &cfg, &game)).unwrap();
@@ -35,10 +34,13 @@ fn readme_fight_has_the_documented_loadout_target_and_timing() {
             .map(str::to_string),
     )
     .unwrap();
-    let trace = recording();
+    let trace = recording(
+        serde_json::from_str(include_str!("../examples/season-per-seat-v1.json")).unwrap(),
+    );
     let mut data = report::read(trace.as_slice(), &opts).unwrap();
     art::populate(&mut data, &opts).unwrap();
     assert_eq!(data["lang"], "en");
+    assert_eq!(data["profile"], "Season");
     assert!(data.get("portraits").is_none());
     assert_eq!(data["rounds"].as_array().unwrap().len(), 40);
     assert_eq!(data["result"]["decisions"], 1241);
@@ -93,6 +95,19 @@ fn readme_fight_has_the_documented_loadout_target_and_timing() {
     assert!(html.contains("id=\"studio\"") && html.contains("id=\"frame\""));
     assert!(!html.contains("__REPORT_DATA__") && !html.contains("/*__STUDIO__*/"));
     assert!(!html.contains("data:image/png;base64,"));
+}
+
+#[test]
+fn shared_orb_traces_still_use_season_gear_and_frames() {
+    let trace = recording(Config::tables());
+    let data = report::read(trace.as_slice(), &Options::default()).unwrap();
+    assert_eq!(data["season"], true);
+    assert_eq!(data["profile"], "Season v2");
+    let round = &data["rounds"][data["start"].as_u64().unwrap() as usize];
+    assert_eq!(round["label"], "4-1");
+    let fight = &round["fights"][0];
+    assert!(!fight[4][3].as_array().unwrap().is_empty());
+    assert!(fight[6]["gear"][0]["inventory"].is_array());
 }
 
 #[test]

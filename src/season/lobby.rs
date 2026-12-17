@@ -36,9 +36,21 @@ pub struct Plan {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub statue_panel: Option<crate::combat::StatuePanel>,
 }
+/// The trace's experiment ID selects the transition rules. Unversioned
+/// standalone *options* start a new game with the current profile.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Profile {
+    #[serde(rename = "season-19.1c")]
+    PerSeatV1,
+    #[default]
+    #[serde(rename = "season-19.1c-v2")]
+    SharedOrbsV2,
+}
+
 #[derive(Default, Debug, Clone, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
+    pub profile: Profile,
     pub sampling: super::sampling::Sampling,
     pub collab: Option<usize>,
     pub encounter: Option<u16>,

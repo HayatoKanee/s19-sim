@@ -4,6 +4,7 @@ local/
 !/examples/bias-and-instruments.json
 !/examples/resistance.json
 !/examples/season-19.1c.json
+!/examples/season-per-seat-v1.json
 !/tests/fixtures/*-19.1c.json
 *.jsonl
 *.pt

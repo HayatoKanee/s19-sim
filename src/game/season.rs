@@ -9,7 +9,7 @@ use crate::{
         draft::carousel,
         economy::Hook,
         items::{grant, Holder},
-        lobby::{Config, Offers},
+        lobby::{Config, Offers, Profile},
         odds::{self, Bundle, Reward},
         quests,
     },
@@ -47,6 +47,9 @@ pub(super) fn draft_slot(id: usize) -> usize {
 impl Game {
     pub fn season(seed: i64, mut config: Config) -> Result<Self, &'static str> {
         let draw = config.draw(seed)?;
+        if config.profile == Profile::SharedOrbsV2 {
+            crate::season::sampling::resolve_loot_rows(&mut config.loot_rows, seed, draw.as_ref())?;
+        }
         if let Some(d) = &draw {
             config.encounter = Some(d.encounter);
             config.tiers = Some(d.tiers);
@@ -71,6 +74,13 @@ impl Game {
     /// For trace writers. Observations omit future stages and private choices.
     pub fn season_draw(&self) -> Option<&crate::season::sampling::Draw> {
         self.season_draw.as_ref()
+    }
+    /// Resolved base bundles for replay verification only. Never a policy input.
+    pub(crate) fn shared_loot_rows(&self) -> Option<&[Option<u16>]> {
+        self.profile
+            .as_ref()
+            .filter(|cfg| cfg.profile == Profile::SharedOrbsV2)
+            .map(|cfg| cfg.loot_rows.as_slice())
     }
     pub(super) fn debut(&mut self) {
         let cfg = self.profile.as_ref().unwrap();
@@ -293,6 +303,11 @@ impl Game {
     pub(super) fn after_season_round(&mut self, stage: usize, n: usize) {
         let cfg = self.profile.as_ref().unwrap();
         let row = cfg.loot_rows.get(stage - 1).copied().flatten();
+        // Only the original profile may spend a seat draw choosing the bundle.
+        // Both profiles open the selected orbs on that seat's personal stream.
+        let per_seat =
+            cfg.profile == Profile::PerSeatV1 && (stage <= 2 || self.season_draw.is_some());
+        let pay_base = matches!((stage, n), (1, 4) | (2..=4, 7)) && (row.is_some() || per_seat);
         let beat = cfg.beat_drop_row;
         let eliminated = self.placements.iter().filter(|&&x| x != 0).count();
         for i in self.live() {
@@ -300,9 +315,7 @@ impl Game {
             let c = p.career.as_mut().unwrap();
             p.gold += c.account.eliminations(eliminated);
             let mut grants = Bundle::new();
-            if ((stage, n) == (1, 4) || stage <= 4 && n == 7)
-                && (stage <= 2 || row.is_some() || self.season_draw.is_some())
-            {
+            if pay_base {
                 let selected = row.or_else(|| {
                     self.season_draw.as_ref().and_then(|d| {
                         crate::season::sampling::loot_row(stage, d.high_stages, &mut c.loot)

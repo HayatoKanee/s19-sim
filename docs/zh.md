@@ -10,10 +10,12 @@
 
 ```sh
 cargo build --workspace --release --locked
-cargo run --quiet --release --locked -p s19sim -- season-compact 19 baseline > match.jsonl
+cargo run --quiet --release --locked -p s19sim -- season-compact 19 baseline examples/season-per-seat-v1.json > match.jsonl
 cargo run --quiet --release --locked -p s19sim -- replay match.jsonl
 cargo run --quiet --release --locked -p s19view -- match.jsonl --round 4-1 --seat 1 --lang zh --out replay.html
 ```
+
+[示例配置](../examples/season-per-seat-v1.json)固定了 GIF 使用的旧规则。去掉配置文件参数，新对局默认用 `Season v2`。同一阶段的基础法球数量和品质全局一致，内容由各玩家分别抽取。以前保存的 JSONL 直接用 `replay` 或 `s19view` 打开即可，程序会自动选择原规则。
 
 直接用浏览器打开 `replay.html`。点吉格斯，在时间栏输入 `3.50` 查看满蓝。按右方向键到 3.75 秒查看施法，再到 4.25 秒查看这次技能命中的三个目标。点击任一伤害记录可核对抗性、护盾和实际扣血。
 

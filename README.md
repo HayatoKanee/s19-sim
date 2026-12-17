@@ -16,10 +16,12 @@ Use a recent stable Rust toolchain. From the repository root, run the following 
 
 ```sh
 cargo build --release --locked --workspace
-cargo run --quiet --release --locked -p s19sim -- season-compact 19 baseline > match.jsonl
+cargo run --quiet --release --locked -p s19sim -- season-compact 19 baseline examples/season-per-seat-v1.json > match.jsonl
 cargo run --quiet --release --locked -p s19sim -- replay match.jsonl
 cargo run --quiet --release --locked -p s19view -- match.jsonl --round 4-1 --seat 1 --out replay.html
 ```
+
+The [example options](examples/season-per-seat-v1.json) reproduce the original GIF. Omit the options file for a new **Season v2** match. Players now receive the same base orb counts and tiers at each modeled PvE payout, then open their orbs individually. Existing recordings select their original rules automatically.
 
 Open `replay.html` in a browser. Click a unit to follow its target and mana. Use the arrow keys to step by 250 ms, **Next cast** to jump to a spell, or click a hit to inspect mitigation, shields and HP loss. **Full match** returns to the shop, bench, actions, draft and round results. English is the default. The **中文** button switches languages in place.
 
